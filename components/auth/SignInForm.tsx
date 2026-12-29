@@ -1,0 +1,360 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { AuthAlert } from "@/components/auth/AuthAlert";
+import { Button } from "@/components/ui/Button";
+import { PasswordField } from "@/components/ui/PasswordField";
+import { Spinner } from "@/components/ui/Spinner";
+import { TextField } from "@/components/ui/TextField";
+import type { UserProfile } from "@/lib/api/constants";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import { beginWakeTrack } from "@/lib/api/wakeStore";
+import { useMe } from "@/lib/hooks/useMe";
+
+const LOGIN_TIMEOUT_MS = 60_000;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function sanitizeNext(raw: string | null): string | null {
+  if (!raw) return null;
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("://")) {
+    return null;
+  }
+  return raw;
+}
+
+function containsArabic(text?: string): boolean {
+  return Boolean(text && /[\u0600-\u06FF]/.test(text));
+}
+
+function getSafeArabicError(code?: string, serverMessage?: string): string {
+  const safeServer = containsArabic(serverMessage) ? serverMessage : undefined;
+  return getApiErrorMessage(code, safeServer);
+}
+
+type AlertState = {
+  variant: "error" | "info";
+  title: string;
+  body?: string;
+} | null;
+
+export function SignInForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
+  const { data: me } = useMe();
+
+  const rawNext = searchParams.get("next");
+  const safeNext = sanitizeNext(rawNext);
+  const asParam = searchParams.get("as");
+  const reason = searchParams.get("reason");
+  const isAdminMode =
+    asParam === "admin" || Boolean(safeNext && safeNext.startsWith("/admin"));
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [networkFailed, setNetworkFailed] = useState(false);
+  const [alert, setAlert] = useState<AlertState>(() =>
+    reason === "session_expired"
+      ? {
+          variant: "info",
+          title: "انتهت جلستك",
+          body: "ادخل مرة ثانية وبنرجعك لنفس الصفحة.",
+        }
+      : null,
+  );
+
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!me) return;
+    if (me.platform_role === "MERCHANT") {
+      const target =
+        safeNext && safeNext.startsWith("/merchant") ? safeNext : "/merchant";
+      router.replace(target);
+    } else if (me.platform_role === "ADMIN") {
+      const target =
+        safeNext && safeNext.startsWith("/admin") ? safeNext : "/admin";
+      router.replace(target);
+    }
+  }, [me, router, safeNext]);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading || googleLoading) return;
+
+    const trimmedEmail = email.trim();
+    let nextEmailError = "";
+    let nextPasswordError = "";
+
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      nextEmailError = "اكتب إيميل صحيح";
+    }
+    if (!password) {
+      nextPasswordError = "اكتب كلمة السر";
+    }
+
+    setEmailError(nextEmailError);
+    setPasswordError(nextPasswordError);
+
+    if (nextEmailError) {
+      emailRef.current?.focus();
+      return;
+    }
+    if (nextPasswordError) {
+      passwordRef.current?.focus();
+      return;
+    }
+
+    setAlert(null);
+    setNetworkFailed(false);
+    setLoading(true);
+
+    const controller = new AbortController();
+    const timeout = window.setTimeout(
+      () => controller.abort(),
+      LOGIN_TIMEOUT_MS,
+    );
+    const stopWakeTrack = beginWakeTrack();
+
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          identifier: trimmedEmail,
+          password,
+          as: isAdminMode ? "admin" : "merchant",
+        }),
+        signal: controller.signal,
+      });
+
+      const contentType = res.headers.get("content-type") ?? "";
+      const json = contentType.includes("application/json")
+        ? ((await res.json()) as {
+            user?: UserProfile;
+            error_code?: string;
+            message?: string;
+          })
+        : null;
+
+      if (res.status >= 500) {
+        setNetworkFailed(true);
+        setAlert({
+          variant: "error",
+          title: "ما قدرنا نوصل للخادم",
+          body: "بياناتك محفوظة بالحقول. افحص الإنترنت وجرّب.",
+        });
+        return;
+      }
+
+      if (!res.ok || !json?.user) {
+        const code = json?.error_code;
+        if (res.status === 401 || code === "INVALID_CREDENTIALS") {
+          setPassword("");
+          setAlert({
+            variant: "error",
+            title: "الإيميل أو كلمة السر غلط",
+            body: "جرّب مرة ثانية أو غيّر كلمة السر.",
+          });
+          window.setTimeout(() => passwordRef.current?.focus(), 0);
+          return;
+        }
+
+        setAlert({
+          variant: "error",
+          title: getSafeArabicError(code, json?.message),
+        });
+        return;
+      }
+
+      const loggedUser = json.user;
+      if (loggedUser.platform_role === "USER") {
+        try {
+          await fetch("/api/auth/logout", { method: "POST" });
+        } catch {
+          // Ignore logout failure; alert user immediately
+        }
+        setAlert({
+          variant: "error",
+          title: "هذا الحساب مش حساب متجر",
+          body: "ادخل بإيميل المتجر أو سجّل متجرك.",
+        });
+        return;
+      }
+
+      queryClient.setQueryData(["auth", "me"], loggedUser);
+      if (loggedUser.platform_role === "ADMIN") {
+        const target =
+          safeNext && safeNext.startsWith("/admin") ? safeNext : "/admin";
+        router.replace(target);
+      } else {
+        const target =
+          safeNext && safeNext.startsWith("/merchant")
+            ? safeNext
+            : "/merchant";
+        router.replace(target);
+      }
+      router.refresh();
+    } catch {
+      setNetworkFailed(true);
+      setAlert({
+        variant: "error",
+        title: "ما قدرنا نوصل للخادم",
+        body: "بياناتك محفوظة بالحقول. افحص الإنترنت وجرّب.",
+      });
+    } finally {
+      window.clearTimeout(timeout);
+      stopWakeTrack();
+      setLoading(false);
+    }
+  }
+
+  async function handleGoogleClick() {
+    if (loading || googleLoading) return;
+    setGoogleLoading(true);
+    setAlert(null);
+
+    try {
+      // Google Identity Services client ID is not configured in this environment yet.
+      setAlert({
+        variant: "error",
+        title: "ما اكتمل الدخول من Google",
+        body: "جرّب مرة ثانية أو ادخل بالإيميل.",
+      });
+    } finally {
+      setGoogleLoading(false);
+    }
+  }
+
+  return (
+    <form
+      noValidate
+      onSubmit={handleSubmit}
+      className="flex w-full flex-col gap-4"
+    >
+      <div className="flex flex-col gap-1 text-start">
+        <h1 className="text-h1 text-text-primary">
+          {isAdminMode ? "دخول الإدارة" : "دخول التاجر"}
+        </h1>
+        <p className="text-body text-text-secondary">
+          {isAdminMode ? "ادخل بحساب الإدارة." : "ادخل بإيميل المتجر وكلمة السر."}
+        </p>
+      </div>
+
+      {alert && (
+        <AuthAlert
+          variant={alert.variant}
+          title={alert.title}
+          body={alert.body}
+        />
+      )}
+
+      <TextField
+        ref={emailRef}
+        label="الإيميل"
+        type="email"
+        autoComplete="email"
+        placeholder="name@example.com"
+        value={email}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          if (emailError) setEmailError("");
+        }}
+        error={emailError}
+        disabled={loading}
+      />
+
+      <PasswordField
+        ref={passwordRef}
+        label="كلمة السر"
+        autoComplete="current-password"
+        placeholder="كلمة السر"
+        value={password}
+        onChange={(e) => {
+          setPassword(e.target.value);
+          if (passwordError) setPasswordError("");
+        }}
+        error={passwordError}
+        disabled={loading}
+      />
+
+      <div className="flex w-full items-center justify-end">
+        <Link
+          href="/forgot-password"
+          className="inline-flex min-h-12 items-center px-1 text-button text-text-link hover:underline"
+        >
+          نسيت كلمة السر؟
+        </Link>
+      </div>
+
+      <Button
+        type="submit"
+        variant="primary"
+        fullWidth
+        loading={loading}
+        disabled={googleLoading}
+      >
+        {loading
+          ? "جارٍ الدخول"
+          : networkFailed
+            ? "إعادة المحاولة"
+            : "دخول"}
+      </Button>
+
+      {!isAdminMode && (
+        <>
+          <div className="flex w-full items-center gap-3">
+            <span className="h-px flex-1 bg-border-default" />
+            <span className="text-body-sm text-text-secondary">أو</span>
+            <span className="h-px flex-1 bg-border-default" />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleGoogleClick}
+            disabled={loading || googleLoading}
+            aria-busy={googleLoading || undefined}
+            className="flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-md border border-provider-google-border bg-provider-google-surface px-4 text-button text-provider-google-text transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-60"
+          >
+            {googleLoading ? (
+              <Spinner size="md" />
+            ) : (
+              <Image
+                src="/images/google-g.svg"
+                alt=""
+                width={20}
+                height={20}
+                className="size-5 shrink-0"
+              />
+            )}
+            <span>المتابعة باستخدام Google</span>
+          </button>
+
+          <div className="flex w-full items-center justify-center gap-1 pt-1">
+            <span className="text-body text-text-secondary">
+              متجرك مش مسجّل؟
+            </span>
+            <Link
+              href="/register"
+              className="inline-flex min-h-12 items-center px-1 text-button text-text-link hover:underline"
+            >
+              سجّل متجرك
+            </Link>
+          </div>
+        </>
+      )}
+    </form>
+  );
+}

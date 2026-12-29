@@ -3,13 +3,19 @@ import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
   ROLE_COOKIE,
+  SESSION_EXPIRED_COOKIE,
   type AuthTokensResponse,
   type PlatformRole,
   type UserProfile,
 } from "@/lib/api/constants";
 import type { components } from "@/lib/api/schema";
 
-export { ACCESS_COOKIE, REFRESH_COOKIE, ROLE_COOKIE };
+export {
+  ACCESS_COOKIE,
+  REFRESH_COOKIE,
+  ROLE_COOKIE,
+  SESSION_EXPIRED_COOKIE,
+};
 export type { AuthTokensResponse, PlatformRole, UserProfile };
 
 const BACKEND_TIMEOUT_MS = 60_000;
@@ -61,17 +67,44 @@ export function setAuthCookies(
     path: "/",
     maxAge: 60 * 60 * 24 * 30,
   });
+
+  response.cookies.set(SESSION_EXPIRED_COOKIE, "", {
+    httpOnly: true,
+    secure,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
 }
 
 export function clearAuthCookies(
   response: NextResponse,
   request: NextRequest,
+  markExpired = false,
 ) {
   const secure =
     process.env.NODE_ENV === "production" && isSecureRequest(request);
 
   for (const name of [ACCESS_COOKIE, REFRESH_COOKIE, ROLE_COOKIE]) {
     response.cookies.set(name, "", {
+      httpOnly: true,
+      secure,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 0,
+    });
+  }
+
+  if (markExpired) {
+    response.cookies.set(SESSION_EXPIRED_COOKIE, "1", {
+      httpOnly: true,
+      secure,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 120,
+    });
+  } else {
+    response.cookies.set(SESSION_EXPIRED_COOKIE, "", {
       httpOnly: true,
       secure,
       sameSite: "lax",

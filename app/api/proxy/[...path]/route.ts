@@ -62,7 +62,7 @@ async function handleProxy(request: NextRequest, context: RouteContext) {
           },
           { status: 401 },
         );
-        clearAuthCookies(failed, request);
+        clearAuthCookies(failed, request, true);
         return failed;
       }
       backendRes = await sendAttempt(refreshed.access_token);
@@ -87,7 +87,7 @@ async function handleProxy(request: NextRequest, context: RouteContext) {
         role: refreshed.user.platform_role,
       });
     } else if (backendRes.status === 401) {
-      clearAuthCookies(nextRes, request);
+      clearAuthCookies(nextRes, request, Boolean(accessToken || refreshToken));
     }
 
     return nextRes;

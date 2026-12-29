@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
           },
           { status: 401 },
         );
-        clearAuthCookies(failed, request);
+        clearAuthCookies(failed, request, true);
         return failed;
       }
       res = await fetchCurrentUser(refreshed.access_token);
@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
         { status },
       );
       if (status === 401) {
-        clearAuthCookies(failed, request);
+        clearAuthCookies(failed, request, Boolean(accessToken || refreshToken));
       }
       return failed;
     }

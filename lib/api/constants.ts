@@ -7,3 +7,4 @@ export type PlatformRole = UserProfile["platform_role"];
 export const ACCESS_COOKIE = "mawjood_access_token";
 export const REFRESH_COOKIE = "mawjood_refresh_token";
 export const ROLE_COOKIE = "mawjood_role";
+export const SESSION_EXPIRED_COOKIE = "mawjood_session_expired";

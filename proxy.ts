@@ -3,6 +3,7 @@ import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
   ROLE_COOKIE,
+  SESSION_EXPIRED_COOKIE,
   type PlatformRole,
 } from "@/lib/api/constants";
 
@@ -13,6 +14,20 @@ function getRoleHome(role?: string): string | null {
   return null;
 }
 
+function isJwtExpired(token: string): boolean {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return false;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(padded)) as { exp?: number };
+    if (typeof payload.exp !== "number") return false;
+    return payload.exp * 1000 <= Date.now();
+  } catch {
+    return false;
+  }
+}
+
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
@@ -20,42 +35,56 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const hasSession = Boolean(
-    request.cookies.get(ACCESS_COOKIE)?.value ||
-      request.cookies.get(REFRESH_COOKIE)?.value,
-  );
+  const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
+  const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
   const role = request.cookies.get(ROLE_COOKIE)?.value;
+  const expiredFlag = request.cookies.get(SESSION_EXPIRED_COOKIE)?.value === "1";
+
+  const accessExpiredWithoutRefresh =
+    Boolean(accessToken) && !refreshToken && isJwtExpired(accessToken!);
+  const hasSession = Boolean(
+    (accessToken && !accessExpiredWithoutRefresh) || refreshToken,
+  );
+  const sessionWasExpired =
+    expiredFlag ||
+    accessExpiredWithoutRefresh ||
+    (!hasSession && Boolean(role));
   const roleHome = getRoleHome(role);
 
   if (pathname === "/login") {
     if (hasSession && roleHome) {
       return NextResponse.redirect(new URL(roleHome, request.url));
     }
-    return NextResponse.next();
-  }
-
-  if (pathname === "/merchant" || pathname.startsWith("/merchant/")) {
-    if (!hasSession || !role) {
-      const loginUrl = new URL("/login", request.url);
-      loginUrl.searchParams.set("next", `${pathname}${search}`);
-      return NextResponse.redirect(loginUrl);
-    }
-    if (role !== "MERCHANT") {
-      return NextResponse.redirect(new URL(roleHome ?? "/login", request.url));
+    if (expiredFlag) {
+      const res = NextResponse.next();
+      res.cookies.set(SESSION_EXPIRED_COOKIE, "", { path: "/", maxAge: 0 });
+      return res;
     }
     return NextResponse.next();
   }
 
-  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+  const isMerchantRoute =
+    pathname === "/merchant" || pathname.startsWith("/merchant/");
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+
+  if (isMerchantRoute || isAdminRoute) {
     if (!hasSession || !role) {
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("next", `${pathname}${search}`);
-      return NextResponse.redirect(loginUrl);
+      if (sessionWasExpired) {
+        loginUrl.searchParams.set("reason", "session_expired");
+      }
+      const res = NextResponse.redirect(loginUrl);
+      if (expiredFlag) {
+        res.cookies.set(SESSION_EXPIRED_COOKIE, "", { path: "/", maxAge: 0 });
+      }
+      return res;
     }
-    if (role !== "ADMIN") {
+
+    const requiredRole: PlatformRole = isAdminRoute ? "ADMIN" : "MERCHANT";
+    if (role !== requiredRole) {
       return NextResponse.redirect(new URL(roleHome ?? "/login", request.url));
     }
-    return NextResponse.next();
   }
 
   return NextResponse.next();
