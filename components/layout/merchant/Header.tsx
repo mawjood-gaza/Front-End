@@ -47,7 +47,22 @@ export function MerchantHeader() {
   }, [menuOpen]);
 
   return (
-    <header className="flex h-[72px] w-full shrink-0 items-center gap-2 border-b border-border-subtle bg-background-primary ps-6 pe-4">
+    <header className="flex h-[60px] w-full shrink-0 items-center gap-2 border-b border-border-subtle bg-background-primary ps-4 pe-3 md:h-[72px] md:ps-6 md:pe-4">
+      {/* Mobile compact store avatar (start/right in RTL) */}
+      <Link
+        href="/merchant/store"
+        aria-label={merchantShellMock.storeName}
+        className="shrink-0 md:hidden"
+      >
+        <Image
+          src={merchantShellMock.storeAvatar}
+          alt={merchantShellMock.storeName}
+          width={36}
+          height={36}
+          className="size-9 rounded-sm object-cover"
+        />
+      </Link>
+
       <h1 className="min-w-0 flex-1 truncate text-start text-h2 text-text-primary">
         {title}
       </h1>
@@ -66,7 +81,8 @@ export function MerchantHeader() {
         )}
       </Link>
 
-      <div ref={menuRef} className="relative shrink-0">
+      {/* Tablet & Desktop store identity + dropdown */}
+      <div ref={menuRef} className="relative hidden shrink-0 md:block">
         <button
           type="button"
           onClick={() => setMenuOpen((prev) => !prev)}

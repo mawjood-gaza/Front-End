@@ -1,0 +1,256 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  BellIcon,
+  BoxIcon,
+  LogoutIcon,
+  MenuIcon,
+  OverviewIcon,
+  ReqIcon,
+  SettingsIcon,
+  StoreIcon,
+  UploadIcon,
+} from "@/components/icons/MawjoodIcons";
+import { useOverlayDialog } from "@/lib/hooks/useOverlayDialog";
+import { merchantShellMock } from "@/lib/mock/shell";
+
+const MORE_SHEET_ITEMS = [
+  {
+    label: "استيراد المنتجات",
+    href: "/merchant/import",
+    icon: UploadIcon,
+  },
+  {
+    label: "ملف المتجر",
+    href: "/merchant/store",
+    icon: StoreIcon,
+  },
+  {
+    label: "الإشعارات",
+    href: "/merchant/notifications",
+    icon: BellIcon,
+  },
+  {
+    label: "إعدادات الحساب",
+    href: "/merchant/settings",
+    icon: SettingsIcon,
+  },
+] as const;
+
+function isTabActive(pathname: string, href: string): boolean {
+  if (href === "/merchant") {
+    return pathname === "/merchant";
+  }
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function MerchantMobileNav() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+
+  const closeSheet = useCallback(() => {
+    setMoreOpen(false);
+  }, []);
+
+  useOverlayDialog({
+    isOpen: moreOpen,
+    onClose: closeSheet,
+    containerRef: sheetRef,
+  });
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const mq = window.matchMedia("(min-width: 768px)");
+    const handleChange = () => {
+      if (mq.matches) {
+        setMoreOpen(false);
+      }
+    };
+    mq.addEventListener("change", handleChange);
+    return () => mq.removeEventListener("change", handleChange);
+  }, [moreOpen]);
+
+  const overviewActive = isTabActive(pathname, "/merchant");
+  const productsActive = isTabActive(pathname, "/merchant/products");
+  const opportunitiesActive = isTabActive(pathname, "/merchant/opportunities");
+  const moreActive =
+    moreOpen ||
+    MORE_SHEET_ITEMS.some((item) => isTabActive(pathname, item.href));
+
+  return (
+    <>
+      <nav
+        aria-label="التنقل السفلي للتاجر"
+        className="fixed inset-x-0 bottom-0 z-30 flex h-[72px] items-center border-t border-border-subtle bg-surface-navigation px-2 pt-[6px] pb-[14px] md:hidden"
+      >
+        <Link
+          href="/merchant"
+          aria-current={overviewActive ? "page" : undefined}
+          className="relative flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-md"
+        >
+          <OverviewIcon
+            className={`size-[22px] shrink-0 ${
+              overviewActive ? "text-action-primary" : "text-text-secondary"
+            }`}
+          />
+          <span
+            className={`whitespace-nowrap text-center text-label-sm ${
+              overviewActive ? "text-text-primary" : "text-text-secondary"
+            }`}
+          >
+            نظرة عامة
+          </span>
+        </Link>
+
+        <Link
+          href="/merchant/products"
+          aria-current={productsActive ? "page" : undefined}
+          className="relative flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-md"
+        >
+          <span className="relative inline-flex">
+            <BoxIcon
+              className={`size-[22px] shrink-0 ${
+                productsActive ? "text-action-primary" : "text-text-secondary"
+              }`}
+            />
+            {merchantShellMock.badges.myProducts > 0 && (
+              <span
+                aria-label={`${merchantShellMock.badges.myProducts} منتجات بحاجة لتأكيد`}
+                className="absolute -end-2 -top-1 size-2 rounded-full bg-action-primary"
+              />
+            )}
+          </span>
+          <span
+            className={`whitespace-nowrap text-center text-label-sm ${
+              productsActive ? "text-text-primary" : "text-text-secondary"
+            }`}
+          >
+            منتجاتي
+          </span>
+        </Link>
+
+        <Link
+          href="/merchant/opportunities"
+          aria-current={opportunitiesActive ? "page" : undefined}
+          className="relative flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-md"
+        >
+          <span className="relative inline-flex">
+            <ReqIcon
+              className={`size-[22px] shrink-0 ${
+                opportunitiesActive
+                  ? "text-action-primary"
+                  : "text-text-secondary"
+              }`}
+            />
+            {merchantShellMock.badges.opportunities > 0 && (
+              <span
+                aria-label={`${merchantShellMock.badges.opportunities} فرص توفير`}
+                className="absolute -end-2 -top-1 size-2 rounded-full bg-action-primary"
+              />
+            )}
+          </span>
+          <span
+            className={`whitespace-nowrap text-center text-label-sm ${
+              opportunitiesActive ? "text-text-primary" : "text-text-secondary"
+            }`}
+          >
+            الفرص
+          </span>
+        </Link>
+
+        <button
+          type="button"
+          onClick={() => setMoreOpen(true)}
+          aria-expanded={moreOpen}
+          aria-haspopup="dialog"
+          className="relative flex h-[52px] min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-[3px] rounded-md"
+        >
+          <MenuIcon
+            className={`size-[22px] shrink-0 ${
+              moreActive ? "text-action-primary" : "text-text-secondary"
+            }`}
+          />
+          <span
+            className={`whitespace-nowrap text-center text-label-sm ${
+              moreActive ? "text-text-primary" : "text-text-secondary"
+            }`}
+          >
+            المزيد
+          </span>
+        </button>
+      </nav>
+
+      {moreOpen && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div
+            aria-hidden="true"
+            onClick={closeSheet}
+            className="fixed inset-0 bg-background-overlay"
+          />
+          <div
+            ref={sheetRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="المزيد"
+            tabIndex={-1}
+            className="fixed inset-x-0 bottom-0 flex flex-col gap-3 rounded-t-xl bg-surface-default px-4 pt-[10px] pb-6 shadow-xl outline-none"
+          >
+            <div className="flex h-[6px] w-full shrink-0 items-center justify-center">
+              <span className="h-1 w-10 rounded-full bg-border-strong" />
+            </div>
+
+            <h2 className="w-full text-start text-h2 text-text-primary">
+              المزيد
+            </h2>
+
+            <div className="flex w-full flex-col">
+              {MORE_SHEET_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = isTabActive(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={closeSheet}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex h-[52px] w-full items-center gap-3 rounded-sm border-t border-border-subtle px-1 transition-colors ${
+                      active ? "text-text-link" : "text-text-primary"
+                    }`}
+                  >
+                    <Icon
+                      className={`size-5 shrink-0 ${
+                        active ? "text-text-link" : "text-text-primary"
+                      }`}
+                    />
+                    <span className="flex-1 text-start text-label-lg">
+                      {item.label}
+                    </span>
+                  </Link>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => {
+                  closeSheet();
+                  router.push("/login");
+                }}
+                className="flex h-[52px] w-full cursor-pointer items-center gap-3 rounded-sm border-t border-border-subtle px-1 text-text-primary transition-colors hover:text-action-destructive"
+              >
+                <LogoutIcon className="size-5 shrink-0" />
+                <span className="flex-1 text-start text-label-lg">
+                  تسجيل الخروج
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

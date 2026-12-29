@@ -3,20 +3,20 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LogoutIcon,
   MenuIcon,
   NavIcon,
   PanelIcon,
 } from "@/components/icons/MawjoodIcons";
-import { merchantShellMock } from "@/lib/mock/shell";
+import { useOverlayDialog } from "@/lib/hooks/useOverlayDialog";
+import { merchantShellMock, type MerchantBadgeKey } from "@/lib/mock/shell";
 import {
   merchantBottomNav,
   merchantPrimaryNav,
   type NavItem,
 } from "@/lib/nav";
-import type { MerchantBadgeKey } from "@/lib/mock/shell";
 
 function isRouteActive(pathname: string, href: string): boolean {
   if (href === "/merchant") {
@@ -30,16 +30,19 @@ function MerchantNavLink({
   active,
   collapsed,
   badge,
+  onNavigate,
 }: {
   item: NavItem<MerchantBadgeKey>;
   active: boolean;
   collapsed: boolean;
   badge?: number;
+  onNavigate?: () => void;
 }) {
   if (collapsed) {
     return (
       <Link
         href={item.href}
+        onClick={onNavigate}
         title={item.label}
         aria-label={item.label}
         aria-current={active ? "page" : undefined}
@@ -62,6 +65,7 @@ function MerchantNavLink({
   return (
     <Link
       href={item.href}
+      onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={`relative flex h-12 w-full shrink-0 items-center gap-3 rounded-md ps-[14px] pe-3 transition-colors ${
         active
@@ -87,22 +91,24 @@ function MerchantNavLink({
   );
 }
 
-export function MerchantSidebar() {
+function MerchantSidebarContent({
+  collapsed,
+  onToggleCollapse,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
   const router = useRouter();
-  const [collapsed, setCollapsed] = useState(false);
 
   return (
-    <aside
-      aria-label="القائمة الجانبية للتاجر"
-      className={`sticky top-0 flex h-screen shrink-0 flex-col gap-1 border-e border-border-subtle bg-background-header pt-4 pb-6 transition-[width] duration-200 ${
-        collapsed ? "w-[72px] items-center px-3" : "w-[256px] items-stretch px-4"
-      }`}
-    >
+    <>
       {collapsed ? (
         <button
           type="button"
-          onClick={() => setCollapsed(false)}
+          onClick={onToggleCollapse}
           aria-label="توسيع القائمة الجانبية"
           title="توسيع القائمة الجانبية"
           className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-inverse-muted transition-colors hover:bg-surface-header-control hover:text-text-inverse"
@@ -111,7 +117,7 @@ export function MerchantSidebar() {
         </button>
       ) : (
         <div className="flex w-full shrink-0 items-center justify-between">
-          <Link href="/merchant" className="shrink-0">
+          <Link href="/merchant" onClick={onNavigate} className="shrink-0 rounded-md">
             <Image
               src="/images/mawjood-logo.png"
               alt="موجود"
@@ -123,7 +129,7 @@ export function MerchantSidebar() {
           </Link>
           <button
             type="button"
-            onClick={() => setCollapsed(true)}
+            onClick={onToggleCollapse}
             aria-label="طي القائمة الجانبية"
             title="طي القائمة الجانبية"
             className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-inverse-muted transition-colors hover:bg-surface-header-control hover:text-text-inverse"
@@ -147,6 +153,7 @@ export function MerchantSidebar() {
                 ? merchantShellMock.badges[item.badgeKey]
                 : undefined
             }
+            onNavigate={onNavigate}
           />
         ))}
       </nav>
@@ -163,13 +170,17 @@ export function MerchantSidebar() {
             item={item}
             active={isRouteActive(pathname, item.href)}
             collapsed={collapsed}
+            onNavigate={onNavigate}
           />
         ))}
 
         {collapsed ? (
           <button
             type="button"
-            onClick={() => router.push("/login")}
+            onClick={() => {
+              onNavigate?.();
+              router.push("/login");
+            }}
             aria-label="تسجيل الخروج"
             title="تسجيل الخروج"
             className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-inverse-muted transition-colors hover:bg-surface-header-control/60 hover:text-text-inverse"
@@ -179,7 +190,10 @@ export function MerchantSidebar() {
         ) : (
           <button
             type="button"
-            onClick={() => router.push("/login")}
+            onClick={() => {
+              onNavigate?.();
+              router.push("/login");
+            }}
             className="flex h-12 w-full shrink-0 cursor-pointer items-center gap-3 rounded-md ps-[14px] pe-3 text-text-inverse-muted transition-colors hover:bg-surface-header-control/60 hover:text-text-inverse"
           >
             <span className="inline-flex size-5 shrink-0 items-center justify-center">
@@ -189,6 +203,89 @@ export function MerchantSidebar() {
           </button>
         )}
       </nav>
-    </aside>
+    </>
+  );
+}
+
+export function MerchantSidebar() {
+  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
+  const [tabletOverlayOpen, setTabletOverlayOpen] = useState(false);
+  const drawerRef = useRef<HTMLElement>(null);
+
+  const closeTabletOverlay = useCallback(() => {
+    setTabletOverlayOpen(false);
+  }, []);
+
+  useOverlayDialog({
+    isOpen: tabletOverlayOpen,
+    onClose: closeTabletOverlay,
+    containerRef: drawerRef,
+  });
+
+  useEffect(() => {
+    if (!tabletOverlayOpen) return;
+    const mq = window.matchMedia("(min-width: 768px) and (max-width: 1279px)");
+    const handleChange = () => {
+      if (!mq.matches) {
+        setTabletOverlayOpen(false);
+      }
+    };
+    mq.addEventListener("change", handleChange);
+    return () => mq.removeEventListener("change", handleChange);
+  }, [tabletOverlayOpen]);
+
+  return (
+    <>
+      {/* Tablet collapsed icon rail (768px - 1279px) */}
+      <aside
+        aria-label="القائمة الجانبية للتاجر"
+        className="sticky top-0 hidden h-screen w-[72px] shrink-0 flex-col items-center gap-1 border-e border-border-subtle bg-background-header px-3 pt-4 pb-6 md:flex xl:hidden"
+      >
+        <MerchantSidebarContent
+          collapsed
+          onToggleCollapse={() => setTabletOverlayOpen(true)}
+        />
+      </aside>
+
+      {/* Tablet expanded overlay drawer */}
+      {tabletOverlayOpen && (
+        <div className="fixed inset-0 z-50 hidden md:block xl:hidden">
+          <div
+            aria-hidden="true"
+            onClick={closeTabletOverlay}
+            className="fixed inset-0 bg-background-overlay"
+          />
+          <aside
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="القائمة الجانبية للتاجر"
+            tabIndex={-1}
+            className="fixed inset-y-0 start-0 flex h-full w-[256px] flex-col items-stretch gap-1 border-e border-border-subtle bg-background-header px-4 pt-4 pb-6 shadow-xl outline-none"
+          >
+            <MerchantSidebarContent
+              collapsed={false}
+              onToggleCollapse={closeTabletOverlay}
+              onNavigate={closeTabletOverlay}
+            />
+          </aside>
+        </div>
+      )}
+
+      {/* Desktop full/collapsible sidebar (>= 1280px) */}
+      <aside
+        aria-label="القائمة الجانبية للتاجر"
+        className={`sticky top-0 hidden h-screen shrink-0 flex-col gap-1 border-e border-border-subtle bg-background-header pt-4 pb-6 transition-[width] duration-200 xl:flex ${
+          desktopCollapsed
+            ? "w-[72px] items-center px-3"
+            : "w-[256px] items-stretch px-4"
+        }`}
+      >
+        <MerchantSidebarContent
+          collapsed={desktopCollapsed}
+          onToggleCollapse={() => setDesktopCollapsed((prev) => !prev)}
+        />
+      </aside>
+    </>
   );
 }
