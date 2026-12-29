@@ -11,7 +11,7 @@ import { PasswordField } from "@/components/ui/PasswordField";
 import { Spinner } from "@/components/ui/Spinner";
 import { TextField } from "@/components/ui/TextField";
 import type { UserProfile } from "@/lib/api/constants";
-import { getApiErrorMessage } from "@/lib/api/errors";
+import { getApiErrorMessage, getFieldErrors } from "@/lib/api/errors";
 import { beginWakeTrack } from "@/lib/api/wakeStore";
 import { useMe } from "@/lib/hooks/useMe";
 
@@ -126,6 +126,7 @@ export function RegisterForm() {
             user?: UserProfile;
             error_code?: string;
             message?: string;
+            details?: unknown;
           })
         : null;
 
@@ -151,11 +152,51 @@ export function RegisterForm() {
         }
 
         if (res.status === 400 || code === "VALIDATION_ERROR") {
-          const msg = containsArabic(json?.message)
-            ? json!.message!
-            : "كلمة السر ما بتطابق الشروط";
-          setPasswordError(msg);
-          window.setTimeout(() => passwordRef.current?.focus(), 0);
+          const fieldErrors = getFieldErrors(json);
+          const nextName =
+            fieldErrors.full_name !== undefined
+              ? containsArabic(fieldErrors.full_name)
+                ? fieldErrors.full_name
+                : "اكتب الاسم"
+              : "";
+          const nextEmail =
+            fieldErrors.email !== undefined
+              ? containsArabic(fieldErrors.email)
+                ? fieldErrors.email
+                : "اكتب إيميل صحيح"
+              : "";
+          const nextPass =
+            fieldErrors.password !== undefined
+              ? containsArabic(fieldErrors.password)
+                ? fieldErrors.password
+                : "كلمة السر ما بتطابق الشروط"
+              : "";
+
+          if (nextName || nextEmail || nextPass) {
+            setNameError(nextName);
+            setEmailError(nextEmail);
+            setPasswordError(nextPass);
+
+            if (nextPass) {
+              setPassword("");
+            }
+
+            if (nextName) {
+              window.setTimeout(() => nameRef.current?.focus(), 0);
+            } else if (nextEmail) {
+              window.setTimeout(() => emailRef.current?.focus(), 0);
+            } else {
+              window.setTimeout(() => passwordRef.current?.focus(), 0);
+            }
+            return;
+          }
+
+          const fallbackMsg = containsArabic(json?.message)
+            ? json?.message
+            : undefined;
+          setAlert({
+            title: getApiErrorMessage(code ?? "VALIDATION_ERROR", fallbackMsg),
+          });
           return;
         }
 

@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
       data?: AuthTokensResponse;
       error_code?: string;
       message?: string;
-      details?: string[];
+      details?: unknown;
       request_id?: string;
     };
 

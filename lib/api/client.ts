@@ -32,7 +32,7 @@ type ErrorEnvelope = {
   success: false;
   error_code?: string;
   message?: string;
-  details?: string[];
+  details?: unknown;
   request_id?: string;
   timestamp?: string;
 };
@@ -40,7 +40,7 @@ type ErrorEnvelope = {
 export class ApiError extends Error {
   status: number;
   code: string;
-  details?: string[];
+  details?: unknown;
   requestId?: string;
 
   constructor({
@@ -53,7 +53,7 @@ export class ApiError extends Error {
     status: number;
     code: string;
     message: string;
-    details?: string[];
+    details?: unknown;
     requestId?: string;
   }) {
     super(message);

@@ -29,3 +29,111 @@ export function getApiErrorMessage(
   }
   return "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.";
 }
+
+function hasArabicText(text: string): boolean {
+  return /[\u0600-\u06FF]/.test(text);
+}
+
+function firstNonEmptyString(values: unknown[]): string | undefined {
+  for (const val of values) {
+    if (typeof val === "string" && val.trim().length > 0) {
+      return val.trim();
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Extracts per-field validation messages from an error envelope or ApiError.
+ * Supports string[] (NestJS default), [{field, message}], [{property, constraints}],
+ * and {field: string | string[]} shapes.
+ */
+export function getFieldErrors(error: unknown): Record<string, string> {
+  if (!error || typeof error !== "object") {
+    return {};
+  }
+
+  const details =
+    "details" in error ? (error as { details?: unknown }).details : undefined;
+
+  if (details === undefined || details === null) {
+    return {};
+  }
+
+  if (process.env.NODE_ENV === "development") {
+    console.debug("[api] validation error details:", details);
+  }
+
+  const result: Record<string, string> = {};
+
+  if (Array.isArray(details)) {
+    for (const item of details) {
+      if (typeof item === "string") {
+        const trimmed = item.trim();
+        if (!trimmed) continue;
+
+        const colonMatch = /^([a-z][a-zA-Z0-9_.]*)\s*:\s*(.+)$/.exec(trimmed);
+        if (colonMatch) {
+          const [, field, msg] = colonMatch;
+          if (!result[field] && msg.trim()) {
+            result[field] = msg.trim();
+          }
+          continue;
+        }
+
+        const spaceMatch = /^([a-z][a-zA-Z0-9_.]*)\s+(.+)$/.exec(trimmed);
+        if (spaceMatch) {
+          const [, field, rest] = spaceMatch;
+          if (!result[field]) {
+            result[field] = hasArabicText(rest) ? rest.trim() : trimmed;
+          }
+        }
+        continue;
+      }
+
+      if (item && typeof item === "object") {
+        const record = item as Record<string, unknown>;
+
+        if (
+          typeof record.field === "string" &&
+          typeof record.message === "string" &&
+          record.message.trim().length > 0
+        ) {
+          if (!result[record.field]) {
+            result[record.field] = record.message.trim();
+          }
+          continue;
+        }
+
+        if (
+          typeof record.property === "string" &&
+          record.constraints &&
+          typeof record.constraints === "object"
+        ) {
+          const msg = firstNonEmptyString(Object.values(record.constraints));
+          if (msg && !result[record.property]) {
+            result[record.property] = msg;
+          }
+        }
+      }
+    }
+    return result;
+  }
+
+  if (typeof details === "object") {
+    for (const [field, value] of Object.entries(
+      details as Record<string, unknown>,
+    )) {
+      if (typeof value === "string" && value.trim().length > 0) {
+        result[field] = value.trim();
+      } else if (Array.isArray(value)) {
+        const msg = firstNonEmptyString(value);
+        if (msg) {
+          result[field] = msg;
+        }
+      }
+    }
+  }
+
+  return result;
+}

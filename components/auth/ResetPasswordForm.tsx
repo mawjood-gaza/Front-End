@@ -7,6 +7,7 @@ import { AuthAlert } from "@/components/auth/AuthAlert";
 import { Button } from "@/components/ui/Button";
 import { PasswordField } from "@/components/ui/PasswordField";
 import { ApiError, apiPost } from "@/lib/api/client";
+import { getFieldErrors } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 
 function containsArabic(text?: string): boolean {
@@ -25,6 +26,7 @@ export function ResetPasswordForm() {
   const [expired, setExpired] = useState(!token);
   const [done, setDone] = useState(false);
   const [networkError, setNetworkError] = useState(false);
+  const [alertMessage, setAlertMessage] = useState("");
 
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
@@ -100,6 +102,7 @@ export function ResetPasswordForm() {
     }
 
     setNetworkError(false);
+    setAlertMessage("");
     setLoading(true);
 
     try {
@@ -117,6 +120,28 @@ export function ResetPasswordForm() {
         }
         if (err.code === "RESET_TOKEN_INVALID" || err.status === 401) {
           setExpired(true);
+          return;
+        }
+        if (err.code === "VALIDATION_ERROR" || err.status === 400) {
+          const fieldErrors = getFieldErrors(err);
+          const newPassMsg =
+            fieldErrors.new_password ?? fieldErrors.password;
+          if (newPassMsg !== undefined) {
+            setPasswordError(
+              containsArabic(newPassMsg)
+                ? newPassMsg
+                : "كلمة السر ما بتطابق الشروط",
+            );
+            setPassword("");
+            setConfirmPassword("");
+            window.setTimeout(() => passwordRef.current?.focus(), 0);
+            return;
+          }
+          setAlertMessage(
+            containsArabic(err.message)
+              ? err.message
+              : "يرجى التحقق من البيانات المدخلة والمحاولة مرة أخرى.",
+          );
           return;
         }
         if (containsArabic(err.message)) {
@@ -151,6 +176,10 @@ export function ResetPasswordForm() {
           title="ما قدرنا نوصل للخادم"
           body="بياناتك محفوظة بالحقول. افحص الإنترنت وجرّب."
         />
+      )}
+
+      {!networkError && alertMessage && (
+        <AuthAlert variant="error" title={alertMessage} />
       )}
 
       <PasswordField
