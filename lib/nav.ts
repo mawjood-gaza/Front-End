@@ -56,6 +56,11 @@ export const merchantBottomNav: NavItem<MerchantBadgeKey>[] = [
 export const merchantAllRoutes: NavItem<MerchantBadgeKey>[] = [
   ...merchantPrimaryNav,
   ...merchantBottomNav,
+  {
+    label: "معلومات المتجر",
+    href: "/merchant/store-application",
+    icon: "store",
+  },
 ];
 
 export const adminNavGroups: AdminNavGroup[] = [

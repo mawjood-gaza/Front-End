@@ -51,14 +51,33 @@ export function proxy(request: NextRequest) {
     (!hasSession && Boolean(role));
   const roleHome = getRoleHome(role);
 
-  if (pathname === "/login") {
+  if (pathname === "/login" || pathname === "/register") {
     if (hasSession && roleHome) {
       return NextResponse.redirect(new URL(roleHome, request.url));
     }
-    if (expiredFlag) {
+    if (expiredFlag && pathname === "/login") {
       const res = NextResponse.next();
       res.cookies.set(SESSION_EXPIRED_COOKIE, "", { path: "/", maxAge: 0 });
       return res;
+    }
+    return NextResponse.next();
+  }
+
+  if (pathname === "/verify-email") {
+    if (!hasSession || !role) {
+      const loginUrl = new URL("/login", request.url);
+      loginUrl.searchParams.set("next", `${pathname}${search}`);
+      if (sessionWasExpired) {
+        loginUrl.searchParams.set("reason", "session_expired");
+      }
+      const res = NextResponse.redirect(loginUrl);
+      if (expiredFlag) {
+        res.cookies.set(SESSION_EXPIRED_COOKIE, "", { path: "/", maxAge: 0 });
+      }
+      return res;
+    }
+    if (role !== "MERCHANT") {
+      return NextResponse.redirect(new URL(roleHome ?? "/login", request.url));
     }
     return NextResponse.next();
   }

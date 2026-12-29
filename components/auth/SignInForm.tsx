@@ -77,6 +77,10 @@ export function SignInForm() {
   useEffect(() => {
     if (!me) return;
     if (me.platform_role === "MERCHANT") {
+      if (!me.email_verified) {
+        router.replace("/verify-email");
+        return;
+      }
       const target =
         safeNext && safeNext.startsWith("/merchant") ? safeNext : "/merchant";
       router.replace(target);
@@ -199,6 +203,8 @@ export function SignInForm() {
         const target =
           safeNext && safeNext.startsWith("/admin") ? safeNext : "/admin";
         router.replace(target);
+      } else if (!loggedUser.email_verified) {
+        router.replace("/verify-email");
       } else {
         const target =
           safeNext && safeNext.startsWith("/merchant")

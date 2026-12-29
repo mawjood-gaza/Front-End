@@ -9,6 +9,12 @@ export const API_ERROR_MESSAGES: Record<string, string> = {
   STORE_NOT_APPROVED: "طلب متجرك لا يزال قيد المراجعة ولم يُعتمد بعد.",
   STORE_SUSPENDED: "تم تعليق المتجر مؤقتاً. تواصل مع الإدارة للمزيد من التفاصيل.",
   OUTSIDE_COVERAGE: "هذا الموقع خارج نطاق التغطية المتاح حالياً.",
+  CONFLICT: "هالإيميل مسجّل قبل.",
+  EMAIL_ALREADY_IN_USE: "هالإيميل مسجّل قبل.",
+  INVALID_OTP_TOKEN: "الرمز غلط. افحصه وجرّب مرة ثانية.",
+  OTP_EXPIRED: "انتهت صلاحية الرمز. اطلب رمز جديد.",
+  OTP_MAX_ATTEMPTS: "وصلت لحد المحاولات. استنى شوي بعدين اطلب رمز جديد.",
+  REAUTH_REQUIRED: "أدخل كلمة السر الحالية لتأكيد تغيير الإيميل.",
 };
 
 export function getApiErrorMessage(
