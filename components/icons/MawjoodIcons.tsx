@@ -640,6 +640,363 @@ export function ShieldIcon(props: IconProps) {
   );
 }
 
+export function LoaderIcon(props: IconProps) {
+  return (
+    <svg
+      width={18.3333}
+      height={18.3333}
+      viewBox="0 0 18.3333 18.3333"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <path
+        d="M16.0417 9.16663C16.0416 10.6185 15.5819 12.033 14.7285 13.2075C13.8751 14.3821 12.6717 15.2563 11.2909 15.7049C9.91015 16.1535 8.42279 16.1534 7.04202 15.7048C5.66125 15.2561 4.45796 14.3818 3.60461 13.2072C2.75126 12.0327 2.29166 10.6181 2.29167 9.16624C2.29168 7.71441 2.7513 6.29984 3.60467 5.12528C4.45804 3.95071 5.66134 3.07646 7.04211 2.6278C8.42289 2.17914 9.91025 2.17912 11.291 2.62774"
+        stroke="currentColor"
+        strokeWidth={1.375}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function CheckCircleIcon(props: IconProps) {
+  return (
+    <svg
+      width={14}
+      height={14}
+      viewBox="0 0 12.8333 12.8333"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <path
+        d="M11.7639 6.41667C11.7639 9.36986 9.36986 11.7639 6.41667 11.7639C3.46348 11.7639 1.06944 9.36986 1.06944 6.41667C1.06944 3.46348 3.46348 1.06944 6.41667 1.06944C9.36986 1.06944 11.7639 3.46348 11.7639 6.41667Z"
+        stroke="currentColor"
+        strokeWidth={1.83333}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M4.8125 6.41667L5.88194 7.48611L8.02083 5.34722"
+        stroke="currentColor"
+        strokeWidth={1.83333}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function ClockSmallIcon(props: IconProps) {
+  return (
+    <svg
+      width={14}
+      height={14}
+      viewBox="0 0 14 14"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <path
+        d="M12.25 7C12.25 9.89949 9.89949 12.25 7 12.25C4.1005 12.25 1.75 9.89949 1.75 7C1.75 4.1005 4.1005 1.75 7 1.75C9.89949 1.75 12.25 4.1005 12.25 7Z"
+        stroke="currentColor"
+        strokeWidth={2}
+      />
+      <path
+        d="M7 4.08333V7L8.75 8.16667"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function InfoIcon(props: IconProps) {
+  return (
+    <svg
+      width={14}
+      height={14}
+      viewBox="0 0 12.8333 12.8333"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <path
+        d="M11.7639 6.41667C11.7639 9.36986 9.36985 11.7639 6.41666 11.7639C3.46347 11.7639 1.06944 9.36986 1.06944 6.41667C1.06944 3.46348 3.46347 1.06944 6.41666 1.06944C9.36985 1.06944 11.7639 3.46348 11.7639 6.41667Z"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M6.41667 8.55556V6.41667"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M6.41667 4.27778H6.42153"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function XIcon(props: IconProps) {
+  return (
+    <svg
+      width={14}
+      height={14}
+      viewBox="0 0 12.8333 12.8333"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <path
+        d="M9.625 3.20833L3.20833 9.625"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M3.20833 3.20833L9.625 9.625"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function CheckIcon(props: IconProps) {
+  return (
+    <svg
+      width={14}
+      height={14}
+      viewBox="0 0 14 14"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <path
+        d="M11.6667 3.5L5.25 9.91667L2.33333 7"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function AlertIcon(props: IconProps) {
+  return (
+    <svg
+      width={14}
+      height={14}
+      viewBox="0 0 12.8333 12.8333"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <path
+        d="M11.7639 6.41667C11.7639 9.36986 9.36986 11.7639 6.41667 11.7639C3.46348 11.7639 1.06944 9.36986 1.06944 6.41667C1.06944 3.46348 3.46348 1.06944 6.41667 1.06944C9.36986 1.06944 11.7639 3.46348 11.7639 6.41667Z"
+        stroke="currentColor"
+        strokeWidth={1.83333}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M6.41667 4.27778V6.41667M6.41667 8.55556H6.42201"
+        stroke="currentColor"
+        strokeWidth={1.83333}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function HeartIcon(props: IconProps) {
+  return (
+    <svg
+      width={22}
+      height={22}
+      viewBox="0 0 22 22"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <path
+        d="M17.4167 12.8333C18.7825 11.495 20.1667 9.89083 20.1667 7.79167C20.1667 6.45453 19.6355 5.17217 18.69 4.22667C17.7445 3.28117 16.4621 2.75 15.125 2.75C13.5117 2.75 12.375 3.20833 11 4.58333C9.625 3.20833 8.48833 2.75 6.875 2.75C5.53787 2.75 4.2555 3.28117 3.31 4.22667C2.36451 5.17217 1.83333 6.45453 1.83333 7.79167C1.83333 9.9 3.20833 11.5042 4.58333 12.8333L11 19.25L17.4167 12.8333Z"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function SearchIcon(props: IconProps) {
+  return (
+    <svg
+      width={22}
+      height={22}
+      viewBox="0 0 22 22"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <path
+        d="M17.4167 10.0833C17.4167 14.1334 14.1334 17.4167 10.0833 17.4167C6.03325 17.4167 2.75 14.1334 2.75 10.0833C2.75 6.03325 6.03325 2.75 10.0833 2.75C14.1334 2.75 17.4167 6.03325 17.4167 10.0833Z"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M19.2502 19.25L15.3085 15.3083"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function WifiOffIcon(props: IconProps) {
+  return (
+    <svg
+      width={22}
+      height={22}
+      viewBox="0 0 22 22"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <path
+        d="M11 18.3333H11.0083"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M7.79168 15.06C8.64844 14.2202 9.80031 13.7498 11 13.7498C12.1997 13.7498 13.3516 14.2202 14.2083 15.06"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M4.58332 11.7874C5.88318 10.5131 7.53298 9.65471 9.32249 9.32153"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M17.4168 11.7874C16.8649 11.2463 16.2467 10.7772 15.5771 10.3913"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M1.83332 8.085C2.96687 7.07124 4.26074 6.25254 5.66224 5.66225"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M20.1666 8.08492C18.7684 6.83442 17.1292 5.88322 15.3497 5.28985C13.5702 4.69648 11.6881 4.47349 9.81927 4.63459"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M1.83332 1.83333L20.1667 20.1667"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function EyeIcon(props: IconProps) {
+  return (
+    <svg
+      width={20}
+      height={20}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <path
+        d="M1.66667 10C1.66667 10 4.54545 4.16667 10 4.16667C15.4545 4.16667 18.3333 10 18.3333 10C18.3333 10 15.4545 15.8333 10 15.8333C4.54545 15.8333 1.66667 10 1.66667 10Z"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle
+        cx={10}
+        cy={10}
+        r={2.5}
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function EyeOffIcon(props: IconProps) {
+  return (
+    <svg
+      width={20}
+      height={20}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <path
+        d="M8.23333 4.36667C8.80702 4.23143 9.39464 4.16429 10 4.16667C15.4545 4.16667 18.3333 10 18.3333 10C17.8275 10.9463 17.2242 11.8371 16.5333 12.6583M11.7667 11.7667C11.5378 12.0123 11.2618 12.2093 10.9551 12.3459C10.6484 12.4825 10.3173 12.5559 9.98156 12.5619C9.64585 12.5678 9.31236 12.5061 9.00101 12.3804C8.68967 12.2547 8.40687 12.0676 8.16948 11.8302C7.93209 11.5928 7.74494 11.31 7.61926 10.9987C7.49358 10.6873 7.43192 10.3538 7.43784 10.0181C7.44377 9.68242 7.51714 9.35133 7.65375 9.04463C7.79036 8.73793 7.98739 8.46192 8.23333 8.23333M14.95 14.95C13.5255 16.0358 11.7909 16.6373 10 16.6667C4.54545 16.6667 1.66667 10.8333 1.66667 10.8333C2.70324 8.90158 4.14095 7.21384 5.88333 5.88333L14.95 14.95Z"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M2.5 2.5L17.5 17.5"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 const iconRegistry: Record<IconName, (props: IconProps) => React.ReactNode> = {
   overview: (props) => <OverviewIcon {...props} />,
   box: (props) => <BoxIcon {...props} />,

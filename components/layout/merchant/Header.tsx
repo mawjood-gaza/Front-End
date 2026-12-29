@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -12,16 +13,27 @@ import {
   StoreIcon,
 } from "@/components/icons/MawjoodIcons";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { logoutAndRedirect } from "@/lib/api/logout";
+import { useMe } from "@/lib/hooks/useMe";
 import { merchantShellMock } from "@/lib/mock/shell";
 import { getRouteTitle, merchantAllRoutes } from "@/lib/nav";
 
 export function MerchantHeader() {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const { data: me } = useMe();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const title = getRouteTitle(pathname, merchantAllRoutes);
+  const storeName = me?.full_name || merchantShellMock.storeName;
+  const rawAvatar: unknown = me?.avatar_url;
+  const storeAvatar =
+    typeof rawAvatar === "string" && rawAvatar.trim().length > 0
+      ? rawAvatar
+      : merchantShellMock.storeAvatar;
+  const storeArea = merchantShellMock.area;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -51,12 +63,12 @@ export function MerchantHeader() {
       {/* Mobile compact store avatar (start/right in RTL) */}
       <Link
         href="/merchant/store"
-        aria-label={merchantShellMock.storeName}
+        aria-label={storeName}
         className="shrink-0 md:hidden"
       >
         <Image
-          src={merchantShellMock.storeAvatar}
-          alt={merchantShellMock.storeName}
+          src={storeAvatar}
+          alt={storeName}
           width={36}
           height={36}
           className="size-9 rounded-sm object-cover"
@@ -91,18 +103,16 @@ export function MerchantHeader() {
           className="flex h-[52px] cursor-pointer items-center gap-[10px] rounded-md ps-1 pe-[10px] py-1 transition-colors hover:bg-surface-default"
         >
           <Image
-            src={merchantShellMock.storeAvatar}
-            alt={merchantShellMock.storeName}
+            src={storeAvatar}
+            alt={storeName}
             width={44}
             height={44}
             className="size-[44px] shrink-0 rounded-md object-cover"
           />
           <span className="flex flex-col items-start whitespace-nowrap text-start">
-            <span className="text-label-lg text-text-primary">
-              {merchantShellMock.storeName}
-            </span>
+            <span className="text-label-lg text-text-primary">{storeName}</span>
             <span className="text-body-sm text-text-secondary">
-              {merchantShellMock.area}
+              {storeArea}
             </span>
           </span>
           <DownIcon
@@ -142,7 +152,10 @@ export function MerchantHeader() {
               role="menuitem"
               onClick={() => {
                 setMenuOpen(false);
-                router.push("/login");
+                void logoutAndRedirect(
+                  (path) => router.replace(path),
+                  () => queryClient.clear(),
+                );
               }}
               className="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-3 py-2 text-body text-action-destructive transition-colors hover:bg-status-unavailable-surface"
             >

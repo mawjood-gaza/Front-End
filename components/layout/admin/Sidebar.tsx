@@ -1,16 +1,19 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  LogoutIcon,
   MenuIcon,
   NavIcon,
   PanelIcon,
   ShieldIcon,
 } from "@/components/icons/MawjoodIcons";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { logoutAndRedirect } from "@/lib/api/logout";
 import { useOverlayDialog } from "@/lib/hooks/useOverlayDialog";
 import { adminShellMock, type AdminBadgeKey } from "@/lib/mock/shell";
 import { adminNavGroups, type NavItem } from "@/lib/nav";
@@ -102,6 +105,16 @@ function AdminSidebarContent({
   showMobileFooter?: boolean;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
+  const handleLogout = () => {
+    onNavigate?.();
+    void logoutAndRedirect(
+      (path) => router.replace(path),
+      () => queryClient.clear(),
+    );
+  };
 
   return (
     <>
@@ -184,6 +197,33 @@ function AdminSidebarContent({
           </div>
         ))}
       </nav>
+
+      <div className="mt-2 shrink-0 border-t border-border-subtle pt-2">
+        {collapsed ? (
+          <button
+            type="button"
+            onClick={handleLogout}
+            aria-label="تسجيل الخروج"
+            title="تسجيل الخروج"
+            className="mx-auto flex size-12 cursor-pointer items-center justify-center rounded-md text-text-inverse-muted transition-colors hover:bg-surface-header-control/60 hover:text-text-inverse"
+          >
+            <LogoutIcon />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex h-12 w-full cursor-pointer items-center gap-2.5 rounded-md ps-3 pe-2.5 text-text-inverse-muted transition-colors hover:bg-surface-header-control/60 hover:text-text-inverse"
+          >
+            <span className="inline-flex size-5 shrink-0 items-center justify-center">
+              <LogoutIcon />
+            </span>
+            <span className="flex-1 text-start text-label-lg">
+              تسجيل الخروج
+            </span>
+          </button>
+        )}
+      </div>
 
       {showMobileFooter && (
         <div className="mt-2 flex shrink-0 items-center justify-between border-t border-border-subtle pt-3">

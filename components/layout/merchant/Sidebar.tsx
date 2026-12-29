@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -10,6 +11,7 @@ import {
   NavIcon,
   PanelIcon,
 } from "@/components/icons/MawjoodIcons";
+import { logoutAndRedirect } from "@/lib/api/logout";
 import { useOverlayDialog } from "@/lib/hooks/useOverlayDialog";
 import { merchantShellMock, type MerchantBadgeKey } from "@/lib/mock/shell";
 import {
@@ -102,6 +104,7 @@ function MerchantSidebarContent({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   return (
     <>
@@ -179,7 +182,10 @@ function MerchantSidebarContent({
             type="button"
             onClick={() => {
               onNavigate?.();
-              router.push("/login");
+              void logoutAndRedirect(
+                (path) => router.replace(path),
+                () => queryClient.clear(),
+              );
             }}
             aria-label="تسجيل الخروج"
             title="تسجيل الخروج"
@@ -192,7 +198,10 @@ function MerchantSidebarContent({
             type="button"
             onClick={() => {
               onNavigate?.();
-              router.push("/login");
+              void logoutAndRedirect(
+                (path) => router.replace(path),
+                () => queryClient.clear(),
+              );
             }}
             className="flex h-12 w-full shrink-0 cursor-pointer items-center gap-3 rounded-md ps-[14px] pe-3 text-text-inverse-muted transition-colors hover:bg-surface-header-control/60 hover:text-text-inverse"
           >

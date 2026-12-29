@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -14,6 +15,7 @@ import {
   StoreIcon,
   UploadIcon,
 } from "@/components/icons/MawjoodIcons";
+import { logoutAndRedirect } from "@/lib/api/logout";
 import { useOverlayDialog } from "@/lib/hooks/useOverlayDialog";
 import { merchantShellMock } from "@/lib/mock/shell";
 
@@ -50,6 +52,7 @@ function isTabActive(pathname: string, href: string): boolean {
 export function MerchantMobileNav() {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [moreOpen, setMoreOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
 
@@ -238,7 +241,10 @@ export function MerchantMobileNav() {
                 type="button"
                 onClick={() => {
                   closeSheet();
-                  router.push("/login");
+                  void logoutAndRedirect(
+                    (path) => router.replace(path),
+                    () => queryClient.clear(),
+                  );
                 }}
                 className="flex h-[52px] w-full cursor-pointer items-center gap-3 rounded-sm border-t border-border-subtle px-1 text-text-primary transition-colors hover:text-action-destructive"
               >
