@@ -1,0 +1,141 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import {
+  BellIcon,
+  DownIcon,
+  LogoutIcon,
+  SettingsIcon,
+  StoreIcon,
+} from "@/components/icons/MawjoodIcons";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { merchantShellMock } from "@/lib/mock/shell";
+import { getRouteTitle, merchantAllRoutes } from "@/lib/nav";
+
+export function MerchantHeader() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const title = getRouteTitle(pathname, merchantAllRoutes);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    function handlePointerDown(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
+
+  return (
+    <header className="flex h-[72px] w-full shrink-0 items-center gap-2 border-b border-border-subtle bg-background-primary ps-6 pe-4">
+      <h1 className="min-w-0 flex-1 truncate text-start text-h2 text-text-primary">
+        {title}
+      </h1>
+
+      <ThemeToggle />
+
+      <Link
+        href="/merchant/notifications"
+        aria-label="الإشعارات"
+        title="الإشعارات"
+        className="relative inline-flex size-[44px] shrink-0 items-center justify-center rounded-md border border-border-default bg-surface-default text-text-primary transition-colors hover:bg-background-secondary"
+      >
+        <BellIcon />
+        {merchantShellMock.hasUnreadNotifications && (
+          <span className="absolute start-[10px] top-[8px] size-[9px] rounded-full bg-status-unavailable" />
+        )}
+      </Link>
+
+      <div ref={menuRef} className="relative shrink-0">
+        <button
+          type="button"
+          onClick={() => setMenuOpen((prev) => !prev)}
+          aria-expanded={menuOpen}
+          aria-haspopup="menu"
+          className="flex h-[52px] cursor-pointer items-center gap-[10px] rounded-md ps-1 pe-[10px] py-1 transition-colors hover:bg-surface-default"
+        >
+          <Image
+            src={merchantShellMock.storeAvatar}
+            alt={merchantShellMock.storeName}
+            width={44}
+            height={44}
+            className="size-[44px] shrink-0 rounded-md object-cover"
+          />
+          <span className="flex flex-col items-start whitespace-nowrap text-start">
+            <span className="text-label-lg text-text-primary">
+              {merchantShellMock.storeName}
+            </span>
+            <span className="text-body-sm text-text-secondary">
+              {merchantShellMock.area}
+            </span>
+          </span>
+          <DownIcon
+            className={`size-[18px] shrink-0 text-text-primary transition-transform ${
+              menuOpen ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+
+        {menuOpen && (
+          <div
+            role="menu"
+            aria-label="قائمة حساب التاجر"
+            className="absolute end-0 top-full z-50 mt-2 w-56 rounded-md border border-border-default bg-surface-elevated p-1.5 shadow-lg"
+          >
+            <Link
+              href="/merchant/store"
+              role="menuitem"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-2.5 rounded-sm px-3 py-2 text-body text-text-primary transition-colors hover:bg-background-secondary"
+            >
+              <StoreIcon className="size-[18px] text-text-secondary" />
+              <span>ملف المتجر</span>
+            </Link>
+            <Link
+              href="/merchant/settings"
+              role="menuitem"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-2.5 rounded-sm px-3 py-2 text-body text-text-primary transition-colors hover:bg-background-secondary"
+            >
+              <SettingsIcon className="size-[18px] text-text-secondary" />
+              <span>إعدادات الحساب</span>
+            </Link>
+            <div className="my-1 h-px bg-border-subtle" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                router.push("/login");
+              }}
+              className="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-3 py-2 text-body text-action-destructive transition-colors hover:bg-status-unavailable-surface"
+            >
+              <LogoutIcon className="size-[18px]" />
+              <span>تسجيل الخروج</span>
+            </button>
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}
