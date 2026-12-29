@@ -15,6 +15,8 @@ export const API_ERROR_MESSAGES: Record<string, string> = {
   OTP_EXPIRED: "انتهت صلاحية الرمز. اطلب رمز جديد.",
   OTP_MAX_ATTEMPTS: "وصلت لحد المحاولات. استنى شوي بعدين اطلب رمز جديد.",
   REAUTH_REQUIRED: "أدخل كلمة السر الحالية لتأكيد تغيير الإيميل.",
+  INVALID_WORKING_HOURS: "تأكد من ساعات العمل بحيث يكون وقت الإغلاق بعد وقت الفتح.",
+  STORE_ALREADY_EXISTS: "طلبك واصل من أول مرة.",
 };
 
 export function getApiErrorMessage(

@@ -1,5 +1,5 @@
-import { PlaceholderPage } from "@/components/layout/PlaceholderPage";
+import { StoreApplicationWizard } from "@/components/store-application/StoreApplicationWizard";
 
 export default function MerchantStoreApplicationPage() {
-  return <PlaceholderPage title="معلومات المتجر" />;
+  return <StoreApplicationWizard />;
 }

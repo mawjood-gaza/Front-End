@@ -11,6 +11,7 @@ export type DialogProps = {
   description?: string;
   children?: ReactNode;
   actions?: ReactNode;
+  maxWidthClassName?: string;
   className?: string;
 };
 
@@ -21,6 +22,7 @@ export function Dialog({
   description,
   children,
   actions,
+  maxWidthClassName = "md:max-w-[360px]",
   className = "",
 }: DialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -50,7 +52,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={`relative z-10 flex w-full flex-col gap-4 bg-surface-default shadow-xl outline-none max-md:rounded-t-xl max-md:px-4 max-md:pt-[10px] max-md:pb-6 md:max-w-[360px] md:rounded-lg md:p-6 ${className}`}
+        className={`relative z-10 flex w-full flex-col gap-4 bg-surface-default shadow-xl outline-none max-md:rounded-t-xl max-md:px-4 max-md:pt-[10px] max-md:pb-6 ${maxWidthClassName} md:rounded-lg md:p-6 ${className}`}
       >
         <div className="flex h-[6px] w-full shrink-0 items-center justify-center md:hidden">
           <span className="h-1 w-10 rounded-full bg-border-strong" />

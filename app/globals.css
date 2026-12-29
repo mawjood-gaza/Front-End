@@ -12,3 +12,47 @@
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focused focus-visible:ring-offset-2 focus-visible:ring-offset-background-primary;
   }
 }
+
+.mawjood-map-root .leaflet-pane,
+.mawjood-map-root .leaflet-top,
+.mawjood-map-root .leaflet-bottom {
+  z-index: 10;
+}
+
+.mawjood-map-root .leaflet-control-attribution {
+  font-size: 11px;
+  direction: ltr;
+}
+
+.mawjood-map-pin-icon {
+  background: transparent;
+  border: 0;
+}
+
+.mawjood-map-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transform: translate(-50%, -100%);
+}
+
+.mawjood-map-pin-svg {
+  width: 36px;
+  height: 36px;
+  color: var(--c-action-primary);
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+}
+
+.mawjood-map-pin-label {
+  background: var(--c-surface-elevated);
+  color: var(--c-text-primary);
+  border: 1px solid var(--c-border-default);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}

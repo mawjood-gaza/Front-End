@@ -21,10 +21,12 @@ function buildForwardHeaders(
   const contentType = request.headers.get("content-type");
   const accept = request.headers.get("accept");
   const acceptLanguage = request.headers.get("accept-language");
+  const idempotencyKey = request.headers.get("idempotency-key");
 
   if (contentType) headers.set("Content-Type", contentType);
   headers.set("Accept", accept ?? "application/json");
   if (acceptLanguage) headers.set("Accept-Language", acceptLanguage);
+  if (idempotencyKey) headers.set("Idempotency-Key", idempotencyKey);
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
 
   return headers;

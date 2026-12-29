@@ -61,6 +61,11 @@ export const merchantAllRoutes: NavItem<MerchantBadgeKey>[] = [
     href: "/merchant/store-application",
     icon: "store",
   },
+  {
+    label: "حالة طلب المتجر",
+    href: "/merchant/store-application/status",
+    icon: "store",
+  },
 ];
 
 export const adminNavGroups: AdminNavGroup[] = [
