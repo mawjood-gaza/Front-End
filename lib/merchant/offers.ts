@@ -1,0 +1,644 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { StatusBadgeVariant } from "@/components/ui/StatusBadge";
+import { apiGet, apiGetList, apiPatch, apiPost, type ApiMeta } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
+import { formatArabicAgo, formatArabicRecentEventTime } from "@/lib/format/date";
+
+export type OfferResponseDto = components["schemas"]["OfferResponseDto"];
+export type CategoryResponseDto = components["schemas"]["CategoryResponseDto"];
+export type OfferPriceHistoryItemDto =
+  components["schemas"]["OfferPriceHistoryItemDto"];
+export type OfferAvailabilityHistoryItemDto =
+  components["schemas"]["OfferAvailabilityHistoryItemDto"];
+type MerchantDashboardDto =
+  components["schemas"]["MerchantDashboardResponseDto"];
+
+export type OfferSortOption =
+  | "oldest_confirmation"
+  | "recently_updated"
+  | "price_asc"
+  | "name";
+
+export type OfferFreshnessFilter =
+  | "fresh"
+  | "stale"
+  | "unconfirmed"
+  | "needs_confirmation";
+
+export type OfferSpecEntry = {
+  label: string;
+  value: string;
+  isLtr?: boolean;
+};
+
+export type MerchantOfferItem = {
+  id: string;
+  name: string;
+  specLine: string;
+  specEntries: OfferSpecEntry[];
+  categoryId: string;
+  categoryName: string;
+  imageUrl: string | null;
+  priceNis: number;
+  availabilityStatus: "available" | "unavailable";
+  freshnessTier: "fresh" | "stale" | "unconfirmed";
+  lastConfirmedAt: string;
+  updatedAt: string;
+  priceUpdatedAt?: string;
+  mockPriceLabel?: string;
+  mockConfirmLabel?: string;
+  mockRecentEventLabel?: string;
+};
+
+export type OfferHistoryTimelineItem = {
+  id: string;
+  kind: "price" | "availability";
+  timestamp: string;
+  priceNis?: number;
+  availabilityStatus?: "available" | "unavailable";
+  label: string;
+  mockTimeLabel?: string;
+};
+
+export type OffersFilterParams = {
+  page?: number;
+  limit?: number;
+  q?: string;
+  category_id?: string;
+  freshness?: OfferFreshnessFilter;
+  availability_status?: "available" | "unavailable";
+  sort?: OfferSortOption;
+};
+
+export type FlatCategoryOption = {
+  id: string;
+  nameAr: string;
+};
+
+const SPEC_KEY_LABELS: Record<string, string> = {
+  port: "المنفذ",
+  length: "الطول",
+  usage: "الاستخدام",
+  wattage: "القدرة",
+  power: "القدرة",
+  capacity: "السعة",
+  connectivity: "الاتصال",
+  bluetooth: "البلوتوث",
+  color: "اللون",
+  brand: "الماركة",
+  model: "الموديل",
+  compatibility: "التوافق",
+  warranty: "الضمان",
+};
+
+export function asNonEmptyString(val: unknown): string | null {
+  if (typeof val !== "string") return null;
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function isMostlyLatin(text: string): boolean {
+  return /^[A-Za-z0-9\s•\-+./()]+$/.test(text);
+}
+
+export function extractOfferSpecEntries(dto: OfferResponseDto): OfferSpecEntry[] {
+  const entries: OfferSpecEntry[] = [];
+  const specsRecord =
+    (dto.specs as Record<string, unknown> | null | undefined) ??
+    (dto.custom_attributes as Record<string, unknown> | null | undefined);
+
+  if (specsRecord && typeof specsRecord === "object") {
+    for (const [key, value] of Object.entries(specsRecord)) {
+      let strVal: string | null = null;
+      if (typeof value === "string" && value.trim().length > 0) {
+        strVal = value.trim();
+      } else if (typeof value === "number") {
+        strVal = String(value);
+      } else if (typeof value === "boolean") {
+        strVal = value ? "نعم" : "لا";
+      }
+      if (!strVal) continue;
+
+      const normalizedKey = key.trim().toLowerCase();
+      entries.push({
+        label: SPEC_KEY_LABELS[normalizedKey] ?? key,
+        value: strVal,
+        isLtr: isMostlyLatin(strVal),
+      });
+    }
+  }
+
+  return entries;
+}
+
+export function extractOfferSpecLine(dto: OfferResponseDto): string {
+  const parts: string[] = [];
+  const brand = asNonEmptyString(dto.brand) ?? asNonEmptyString(dto.custom_brand);
+  if (brand) parts.push(brand);
+
+  const specsRecord =
+    (dto.specs as Record<string, unknown> | null | undefined) ??
+    (dto.custom_attributes as Record<string, unknown> | null | undefined);
+
+  if (specsRecord && typeof specsRecord === "object") {
+    for (const value of Object.values(specsRecord)) {
+      if (typeof value === "string" && value.trim().length > 0) {
+        parts.push(value.trim());
+      } else if (typeof value === "number" || typeof value === "boolean") {
+        parts.push(String(value));
+      }
+      if (parts.length >= 3) break;
+    }
+  }
+
+  return parts.join(" • ");
+}
+
+export function mapOfferDto(dto: OfferResponseDto): MerchantOfferItem {
+  const name =
+    asNonEmptyString(dto.name_ar) ??
+    asNonEmptyString(dto.custom_name_ar) ??
+    asNonEmptyString(dto.name_en) ??
+    asNonEmptyString(dto.custom_name_en) ??
+    "منتج بدون اسم";
+
+  return {
+    id: dto.id,
+    name,
+    specLine: extractOfferSpecLine(dto),
+    specEntries: extractOfferSpecEntries(dto),
+    categoryId: dto.category?.id ?? "",
+    categoryName: dto.category?.name_ar ?? "",
+    imageUrl: asNonEmptyString(dto.image_url),
+    priceNis: dto.price_nis,
+    availabilityStatus: dto.availability_status,
+    freshnessTier: dto.freshness_tier,
+    lastConfirmedAt: dto.last_confirmed_at,
+    updatedAt: dto.updated_at,
+  };
+}
+
+export function getOfferStatusVariant(
+  item: Pick<MerchantOfferItem, "availabilityStatus" | "freshnessTier">,
+): StatusBadgeVariant {
+  if (item.availabilityStatus === "unavailable") return "unavailable";
+  if (item.freshnessTier === "stale") return "outdated";
+  if (item.freshnessTier === "unconfirmed") return "unconfirmed";
+  return "available";
+}
+
+export function getRecentOfferEventLabel(item: MerchantOfferItem): string {
+  if (item.mockRecentEventLabel) return item.mockRecentEventLabel;
+  if (item.availabilityStatus === "unavailable") {
+    return `صار غير متوفر ${formatArabicRecentEventTime(item.lastConfirmedAt || item.updatedAt)}`;
+  }
+
+  const confirmedMs = Date.parse(item.lastConfirmedAt);
+  const updatedMs = Date.parse(item.updatedAt);
+  if (
+    !Number.isNaN(confirmedMs) &&
+    !Number.isNaN(updatedMs) &&
+    updatedMs - confirmedMs > 60_000
+  ) {
+    return `تحدّث السعر ${formatArabicRecentEventTime(item.updatedAt)}`;
+  }
+
+  return `تأكّد التوفر ${formatArabicRecentEventTime(item.lastConfirmedAt)}`;
+}
+
+export function getPriceAgeText(item: MerchantOfferItem): string {
+  if (item.mockPriceLabel) return item.mockPriceLabel;
+  if (item.priceUpdatedAt) {
+    return `السعر ${formatArabicAgo(item.priceUpdatedAt)}`;
+  }
+  return "السعر الحالي";
+}
+
+export function flattenCategories(
+  categories: CategoryResponseDto[],
+): FlatCategoryOption[] {
+  const result: FlatCategoryOption[] = [];
+  const seen = new Set<string>();
+
+  function visit(list: CategoryResponseDto[]) {
+    for (const cat of list) {
+      if (cat.is_active && !seen.has(cat.id)) {
+        seen.add(cat.id);
+        result.push({ id: cat.id, nameAr: cat.name_ar });
+      }
+      if (cat.children && cat.children.length > 0) {
+        visit(cat.children);
+      }
+    }
+  }
+
+  visit(categories);
+  return result;
+}
+
+export function useCategories(enabled = true) {
+  return useQuery<FlatCategoryOption[]>({
+    queryKey: ["public", "categories", "flat"],
+    enabled,
+    staleTime: 10 * 60 * 1000,
+    queryFn: async () => {
+      const data = await apiGet<CategoryResponseDto[]>("/categories", {
+        query: { tree: true },
+      });
+      return flattenCategories(data);
+    },
+  });
+}
+
+export function useOffers(
+  params: OffersFilterParams,
+  options?: { enabled?: boolean; queryKey?: unknown[] },
+) {
+  const query = useQuery<{ items: MerchantOfferItem[]; meta: ApiMeta }>({
+    queryKey: options?.queryKey ?? ["merchant", "offers", "list", params],
+    enabled: options?.enabled ?? true,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const res = await apiGetList<OfferResponseDto>("/merchant/offers", {
+        query: {
+          page: params.page,
+          limit: params.limit,
+          q: params.q || undefined,
+          category_id: params.category_id || undefined,
+          freshness: params.freshness,
+          availability_status: params.availability_status,
+          sort: params.sort,
+        },
+      });
+      return {
+        items: res.data.map(mapOfferDto),
+        meta: res.meta,
+      };
+    },
+  });
+
+  return query;
+}
+
+export function useOfferDetail(
+  offerId: string | null,
+  options?: { enabled?: boolean },
+) {
+  return useQuery<MerchantOfferItem>({
+    queryKey: ["merchant", "offer", offerId],
+    enabled: Boolean(offerId) && (options?.enabled ?? true),
+    staleTime: 30_000,
+    queryFn: async () => {
+      const dto = await apiGet<OfferResponseDto>(`/merchant/offers/${offerId}`);
+      return mapOfferDto(dto);
+    },
+  });
+}
+
+export function mergeOfferHistory(
+  priceItems: OfferPriceHistoryItemDto[],
+  availItems: OfferAvailabilityHistoryItemDto[],
+): OfferHistoryTimelineItem[] {
+  const merged: OfferHistoryTimelineItem[] = [];
+
+  for (let i = 0; i < priceItems.length; i += 1) {
+    const p = priceItems[i];
+    merged.push({
+      id: `price-${p.changed_at}-${i}`,
+      kind: "price",
+      timestamp: p.changed_at,
+      priceNis: p.price_nis,
+      label: `السعر ${p.price_nis} شيكل`,
+    });
+  }
+
+  for (let i = 0; i < availItems.length; i += 1) {
+    const a = availItems[i];
+    merged.push({
+      id: `avail-${a.confirmed_at}-${i}`,
+      kind: "availability",
+      timestamp: a.confirmed_at,
+      availabilityStatus: a.availability_status,
+      label:
+        a.availability_status === "available"
+          ? "تأكّد التوفر"
+          : "صار غير متوفر",
+    });
+  }
+
+  merged.sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+  return merged;
+}
+
+export function useOfferHistory(
+  offerId: string | null,
+  limit = 10,
+  enabled = true,
+) {
+  return useQuery<{ items: OfferHistoryTimelineItem[]; hasMore: boolean }>({
+    queryKey: ["merchant", "offer-history", offerId, limit],
+    enabled: Boolean(offerId) && enabled,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const [priceRes, availRes] = await Promise.all([
+        apiGetList<OfferPriceHistoryItemDto>(
+          `/merchant/offers/${offerId}/price-history`,
+          { query: { page: 1, limit } },
+        ),
+        apiGetList<OfferAvailabilityHistoryItemDto>(
+          `/merchant/offers/${offerId}/availability-history`,
+          { query: { page: 1, limit } },
+        ),
+      ]);
+
+      const merged = mergeOfferHistory(priceRes.data, availRes.data);
+      const hasMore =
+        merged.length > limit || priceRes.meta.has_next || availRes.meta.has_next;
+
+      return {
+        items: merged.slice(0, limit),
+        hasMore,
+      };
+    },
+  });
+}
+
+type OffersQueryCacheEntry = {
+  items: MerchantOfferItem[];
+  meta: ApiMeta;
+};
+
+type PriceMutationContext = {
+  previousQueries: Array<[readonly unknown[], unknown]>;
+  mockSnapshot?: unknown;
+};
+
+export function useUpdateOfferPrice(options?: {
+  isMocked?: boolean;
+  onMockMutate?: (offerId: string, priceNis: number) => unknown;
+  onMockRollback?: (snapshot: unknown) => void;
+}) {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    OfferResponseDto | null,
+    Error,
+    { offerId: string; priceNis: number },
+    PriceMutationContext
+  >({
+    mutationFn: async ({ offerId, priceNis }) => {
+      if (options?.isMocked) {
+        await new Promise((resolve) => window.setTimeout(resolve, 350));
+        return null;
+      }
+      return apiPatch<OfferResponseDto>(`/merchant/offers/${offerId}/price`, {
+        price_nis: priceNis,
+      });
+    },
+    onMutate: async ({ offerId, priceNis }) => {
+      if (options?.isMocked && options.onMockMutate) {
+        const mockSnapshot = options.onMockMutate(offerId, priceNis);
+        return { previousQueries: [], mockSnapshot };
+      }
+
+      await queryClient.cancelQueries({ queryKey: ["merchant", "offers"] });
+      await queryClient.cancelQueries({ queryKey: ["merchant", "offer", offerId] });
+
+      const previousQueries = queryClient.getQueriesData({
+        queryKey: ["merchant", "offers"],
+      });
+      const detailPrev = queryClient.getQueryData<MerchantOfferItem>([
+        "merchant",
+        "offer",
+        offerId,
+      ]);
+      if (detailPrev) {
+        previousQueries.push([["merchant", "offer", offerId], detailPrev]);
+      }
+
+      const nowIso = new Date().toISOString();
+
+      for (const [key, data] of previousQueries) {
+        if (Array.isArray(data)) {
+          queryClient.setQueryData(
+            key,
+            (data as OfferResponseDto[]).map((offer) =>
+              offer.id === offerId
+                ? { ...offer, price_nis: priceNis, updated_at: nowIso }
+                : offer,
+            ),
+          );
+        } else if (
+          data &&
+          typeof data === "object" &&
+          "items" in data &&
+          Array.isArray((data as OffersQueryCacheEntry).items)
+        ) {
+          const entry = data as OffersQueryCacheEntry;
+          queryClient.setQueryData(key, {
+            ...entry,
+            items: entry.items.map((item) =>
+              item.id === offerId
+                ? {
+                    ...item,
+                    priceNis,
+                    updatedAt: nowIso,
+                    priceUpdatedAt: nowIso,
+                  }
+                : item,
+            ),
+          });
+        } else if (data && typeof data === "object" && "priceNis" in data) {
+          queryClient.setQueryData(key, {
+            ...(data as MerchantOfferItem),
+            priceNis,
+            updatedAt: nowIso,
+            priceUpdatedAt: nowIso,
+          });
+        }
+      }
+
+      return { previousQueries };
+    },
+    onError: (_err, _vars, context) => {
+      if (options?.isMocked && options.onMockRollback) {
+        options.onMockRollback(context?.mockSnapshot);
+        return;
+      }
+      if (context?.previousQueries) {
+        for (const [key, data] of context.previousQueries) {
+          queryClient.setQueryData(key, data);
+        }
+      }
+    },
+    onSuccess: (_data, { offerId }) => {
+      if (!options?.isMocked) {
+        void queryClient.invalidateQueries({ queryKey: ["merchant", "offers"] });
+        void queryClient.invalidateQueries({
+          queryKey: ["merchant", "offer", offerId],
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ["merchant", "offer-history", offerId],
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ["merchant", "dashboard"],
+        });
+      }
+    },
+  });
+}
+
+type ConfirmMutationContext = {
+  previousQueries: Array<[readonly unknown[], unknown]>;
+  previousDashboard?: MerchantDashboardDto;
+  mockSnapshot?: unknown;
+};
+
+export function useConfirmAvailability(options?: {
+  isMocked?: boolean;
+  onMockMutate?: (
+    offerId: string,
+    availabilityStatus: "available" | "unavailable",
+  ) => unknown;
+  onMockRollback?: (snapshot: unknown) => void;
+}) {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    OfferResponseDto | null,
+    Error,
+    { offerId: string; availabilityStatus: "available" | "unavailable" },
+    ConfirmMutationContext
+  >({
+    mutationFn: async ({ offerId, availabilityStatus }) => {
+      if (options?.isMocked) {
+        await new Promise((resolve) => window.setTimeout(resolve, 400));
+        return null;
+      }
+      return apiPost<OfferResponseDto>(
+        `/merchant/offers/${offerId}/confirm-availability`,
+        { availability_status: availabilityStatus },
+      );
+    },
+    onMutate: async ({ offerId, availabilityStatus }) => {
+      if (options?.isMocked && options.onMockMutate) {
+        const mockSnapshot = options.onMockMutate(offerId, availabilityStatus);
+        return { previousQueries: [], mockSnapshot };
+      }
+
+      await queryClient.cancelQueries({ queryKey: ["merchant", "offers"] });
+      await queryClient.cancelQueries({ queryKey: ["merchant", "offer", offerId] });
+      await queryClient.cancelQueries({ queryKey: ["merchant", "dashboard"] });
+
+      const previousQueries = queryClient.getQueriesData({
+        queryKey: ["merchant", "offers"],
+      });
+      const detailPrev = queryClient.getQueryData<MerchantOfferItem>([
+        "merchant",
+        "offer",
+        offerId,
+      ]);
+      if (detailPrev) {
+        previousQueries.push([["merchant", "offer", offerId], detailPrev]);
+      }
+
+      const previousDashboard =
+        queryClient.getQueryData<MerchantDashboardDto>(["merchant", "dashboard"]);
+
+      const nowIso = new Date().toISOString();
+
+      for (const [key, data] of previousQueries) {
+        if (
+          data &&
+          typeof data === "object" &&
+          "items" in data &&
+          Array.isArray((data as OffersQueryCacheEntry).items)
+        ) {
+          const entry = data as OffersQueryCacheEntry;
+          queryClient.setQueryData(key, {
+            ...entry,
+            items: entry.items.map((item) =>
+              item.id === offerId
+                ? {
+                    ...item,
+                    availabilityStatus,
+                    freshnessTier:
+                      availabilityStatus === "available"
+                        ? "fresh"
+                        : item.freshnessTier,
+                    lastConfirmedAt: nowIso,
+                  }
+                : item,
+            ),
+          });
+        } else if (data && typeof data === "object" && "priceNis" in data) {
+          const prevItem = data as MerchantOfferItem;
+          queryClient.setQueryData(key, {
+            ...prevItem,
+            availabilityStatus,
+            freshnessTier:
+              availabilityStatus === "available"
+                ? "fresh"
+                : prevItem.freshnessTier,
+            lastConfirmedAt: nowIso,
+          });
+        }
+      }
+
+      if (previousDashboard?.counts) {
+        queryClient.setQueryData<MerchantDashboardDto>(
+          ["merchant", "dashboard"],
+          {
+            ...previousDashboard,
+            counts: {
+              ...previousDashboard.counts,
+              needs_confirmation: Math.max(
+                0,
+                previousDashboard.counts.needs_confirmation - 1,
+              ),
+              unavailable:
+                availabilityStatus === "unavailable"
+                  ? previousDashboard.counts.unavailable + 1
+                  : previousDashboard.counts.unavailable,
+            },
+          },
+        );
+      }
+
+      return { previousQueries, previousDashboard };
+    },
+    onError: (_err, _vars, context) => {
+      if (options?.isMocked && options.onMockRollback) {
+        options.onMockRollback(context?.mockSnapshot);
+        return;
+      }
+      if (context?.previousQueries) {
+        for (const [key, data] of context.previousQueries) {
+          queryClient.setQueryData(key, data);
+        }
+      }
+      if (context?.previousDashboard) {
+        queryClient.setQueryData(
+          ["merchant", "dashboard"],
+          context.previousDashboard,
+        );
+      }
+    },
+    onSuccess: (_data, { offerId }) => {
+      if (!options?.isMocked) {
+        void queryClient.invalidateQueries({ queryKey: ["merchant", "offers"] });
+        void queryClient.invalidateQueries({
+          queryKey: ["merchant", "offer", offerId],
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ["merchant", "offer-history", offerId],
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ["merchant", "dashboard"],
+        });
+      }
+    },
+  });
+}

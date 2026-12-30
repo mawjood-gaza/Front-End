@@ -1,82 +1,37 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
-import { apiGet, apiGetList, apiPatch, apiPost } from "@/lib/api/client";
+import { apiGet, apiGetList } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { formatArabicTodayYesterdayTime } from "@/lib/format/date";
 import {
-  formatArabicRecentEventTime,
-  formatArabicTodayYesterdayTime,
-} from "@/lib/format/date";
+  asNonEmptyString,
+  getRecentOfferEventLabel,
+  mapOfferDto,
+  useConfirmAvailability,
+  useOffers,
+  useUpdateOfferPrice,
+} from "@/lib/merchant/offers";
 import {
   createInitialMockState,
   parseOverviewMockMode,
   type DashboardCounts,
-  type DashboardOfferItem,
   type DashboardOpportunityItem,
   type DashboardUpdateItem,
   type DashboardUpdateKind,
   type MockOverviewState,
 } from "@/lib/merchant/overviewMock";
 
+export { getRecentOfferEventLabel };
+
 type MerchantDashboardDto =
   components["schemas"]["MerchantDashboardResponseDto"];
-type OfferResponseDto = components["schemas"]["OfferResponseDto"];
 type MerchantOpportunityDto =
   components["schemas"]["MerchantOpportunityDto"];
 type NotificationResponseDto =
   components["schemas"]["NotificationResponseDto"];
-
-function asNonEmptyString(val: unknown): string | null {
-  if (typeof val !== "string") return null;
-  const trimmed = val.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
-
-function extractOfferSpecLine(dto: OfferResponseDto): string {
-  const parts: string[] = [];
-  const brand = asNonEmptyString(dto.brand) ?? asNonEmptyString(dto.custom_brand);
-  if (brand) parts.push(brand);
-
-  const specsRecord =
-    (dto.specs as Record<string, unknown> | null | undefined) ??
-    (dto.custom_attributes as Record<string, unknown> | null | undefined);
-
-  if (specsRecord && typeof specsRecord === "object") {
-    for (const value of Object.values(specsRecord)) {
-      if (typeof value === "string" && value.trim().length > 0) {
-        parts.push(value.trim());
-      } else if (typeof value === "number" || typeof value === "boolean") {
-        parts.push(String(value));
-      }
-      if (parts.length >= 3) break;
-    }
-  }
-
-  return parts.join(" • ");
-}
-
-function mapOfferDto(dto: OfferResponseDto): DashboardOfferItem {
-  const name =
-    asNonEmptyString(dto.name_ar) ??
-    asNonEmptyString(dto.custom_name_ar) ??
-    asNonEmptyString(dto.name_en) ??
-    asNonEmptyString(dto.custom_name_en) ??
-    "منتج بدون اسم";
-
-  return {
-    id: dto.id,
-    name,
-    specLine: extractOfferSpecLine(dto),
-    imageUrl: asNonEmptyString(dto.image_url),
-    priceNis: dto.price_nis,
-    availabilityStatus: dto.availability_status,
-    freshnessTier: dto.freshness_tier,
-    lastConfirmedAt: dto.last_confirmed_at,
-    updatedAt: dto.updated_at,
-  };
-}
 
 function extractOpportunitySpecs(dto: MerchantOpportunityDto): string {
   const specs = dto.specs as Record<string, unknown> | null | undefined;
@@ -156,41 +111,23 @@ function mapNotificationDto(dto: NotificationResponseDto): DashboardUpdateItem {
   };
 }
 
-export function getRecentOfferEventLabel(item: DashboardOfferItem): string {
-  if (item.mockRecentEventLabel) return item.mockRecentEventLabel;
-  if (item.availabilityStatus === "unavailable") {
-    return `صار غير متوفر ${formatArabicRecentEventTime(item.lastConfirmedAt || item.updatedAt)}`;
-  }
-
-  const confirmedMs = Date.parse(item.lastConfirmedAt);
-  const updatedMs = Date.parse(item.updatedAt);
-  if (
-    !Number.isNaN(confirmedMs) &&
-    !Number.isNaN(updatedMs) &&
-    updatedMs - confirmedMs > 60_000
-  ) {
-    return `تحدّث السعر ${formatArabicRecentEventTime(item.updatedAt)}`;
-  }
-
-  return `تأكّد التوفر ${formatArabicRecentEventTime(item.lastConfirmedAt)}`;
-}
-
 export function useMerchantShellCounts(enabled: boolean): DashboardCounts | null {
   const searchParams = useSearchParams();
-  const mockMode = parseOverviewMockMode(searchParams.get("mock"));
-  const hasDevMockState =
-    process.env.NODE_ENV !== "production" && searchParams.has("mockState");
-  const isMockShell = Boolean(mockMode) || hasDevMockState;
+  const rawMock = searchParams.get("mock");
+  const mockMode = parseOverviewMockMode(rawMock);
+  const hasAnyDevMock =
+    process.env.NODE_ENV !== "production" &&
+    (Boolean(rawMock) || searchParams.has("mockState"));
 
   const dashboardQuery = useQuery<MerchantDashboardDto>({
     queryKey: ["merchant", "dashboard"],
-    enabled: enabled && !isMockShell,
+    enabled: enabled && !hasAnyDevMock,
     staleTime: 30_000,
     queryFn: () => apiGet<MerchantDashboardDto>("/merchant/dashboard"),
   });
 
-  if (mockMode) {
-    if (mockMode === "new") {
+  if (hasAnyDevMock) {
+    if (rawMock === "new" || rawMock === "empty") {
       return {
         offersTotal: 0,
         needsConfirmation: 0,
@@ -214,7 +151,7 @@ export function useMerchantShellCounts(enabled: boolean): DashboardCounts | null
         unreadNotifications: 2,
       };
     }
-    if (mockMode === "load" || mockMode === "net") {
+    if (rawMock === "load" || rawMock === "net") {
       return null;
     }
     return {
@@ -225,15 +162,6 @@ export function useMerchantShellCounts(enabled: boolean): DashboardCounts | null
     };
   }
 
-  if (hasDevMockState) {
-    return {
-      offersTotal: 8,
-      needsConfirmation: 3,
-      newOpportunities: 2,
-      unreadNotifications: 1,
-    };
-  }
-
   const counts = dashboardQuery.data?.counts;
   if (!counts) return null;
 
@@ -241,9 +169,9 @@ export function useMerchantShellCounts(enabled: boolean): DashboardCounts | null
     offersTotal: counts.offers_total,
     needsConfirmation: counts.needs_confirmation,
     newOpportunities: counts.new_opportunities,
-    unreadNotifications: dashboardQuery.data?.recent_updates?.filter(
-      (item) => !item.is_read,
-    ).length ?? 0,
+    unreadNotifications:
+      dashboardQuery.data?.recent_updates?.filter((item) => !item.is_read)
+        .length ?? 0,
   };
 }
 
@@ -300,36 +228,28 @@ export function useMerchantOverview() {
     queryFn: () => apiGet<MerchantDashboardDto>("/merchant/dashboard"),
   });
 
-  const needsConfirmationQuery = useQuery<OfferResponseDto[]>({
-    queryKey: ["merchant", "offers", "needs_confirmation"],
-    enabled: liveEnabled,
-    staleTime: 30_000,
-    queryFn: async () => {
-      const res = await apiGetList<OfferResponseDto>("/merchant/offers", {
-        query: {
-          freshness: "needs_confirmation",
-          sort: "oldest_confirmation",
-          limit: 5,
-        },
-      });
-      return res.data;
+  const needsConfirmationQuery = useOffers(
+    {
+      freshness: "needs_confirmation",
+      sort: "oldest_confirmation",
+      limit: 5,
     },
-  });
+    {
+      enabled: liveEnabled,
+      queryKey: ["merchant", "offers", "needs_confirmation"],
+    },
+  );
 
-  const recentOffersQuery = useQuery<OfferResponseDto[]>({
-    queryKey: ["merchant", "offers", "recently_updated"],
-    enabled: liveEnabled,
-    staleTime: 30_000,
-    queryFn: async () => {
-      const res = await apiGetList<OfferResponseDto>("/merchant/offers", {
-        query: {
-          sort: "recently_updated",
-          limit: 5,
-        },
-      });
-      return res.data;
+  const recentOffersQuery = useOffers(
+    {
+      sort: "recently_updated",
+      limit: 5,
     },
-  });
+    {
+      enabled: liveEnabled,
+      queryKey: ["merchant", "offers", "recently_updated"],
+    },
+  );
 
   const opportunitiesQuery = useQuery<MerchantOpportunityDto[]>({
     queryKey: ["merchant", "sourcing-opportunities", "new"],
@@ -363,222 +283,86 @@ export function useMerchantOverview() {
     },
   });
 
-  const priceMutation = useMutation({
-    mutationFn: async ({
-      offerId,
-      priceNis,
-    }: {
-      offerId: string;
-      priceNis: number;
-    }) => {
-      if (mockMode) {
-        await new Promise((resolve) => window.setTimeout(resolve, 350));
-        return null;
-      }
-      return apiPatch<OfferResponseDto>(`/merchant/offers/${offerId}/price`, {
-        price_nis: priceNis,
-      });
-    },
-    onMutate: async ({ offerId, priceNis }) => {
-      if (mockMode) {
-        const snapshot = mockState;
-        updateMockState((prev) => ({
-          ...prev,
-          needsConfirmation: prev.needsConfirmation.map((item) =>
-            item.id === offerId
-              ? {
-                  ...item,
-                  priceNis,
-                  updatedAt: new Date().toISOString(),
-                  mockPriceLabel: "السعر الآن",
-                }
-              : item,
-          ),
-          recentOffers: prev.recentOffers.map((item) =>
-            item.id === offerId
-              ? {
-                  ...item,
-                  priceNis,
-                  updatedAt: new Date().toISOString(),
-                  mockRecentEventLabel: "تحدّث السعر الآن",
-                }
-              : item,
-          ),
-        }));
-        return { mockSnapshot: snapshot };
-      }
-
-      await queryClient.cancelQueries({ queryKey: ["merchant", "offers"] });
-      const prevNeeds = queryClient.getQueryData<OfferResponseDto[]>([
-        "merchant",
-        "offers",
-        "needs_confirmation",
-      ]);
-      const prevRecent = queryClient.getQueryData<OfferResponseDto[]>([
-        "merchant",
-        "offers",
-        "recently_updated",
-      ]);
-
-      const patchOffer = (list?: OfferResponseDto[]) =>
-        list?.map((offer) =>
-          offer.id === offerId
+  const priceMutation = useUpdateOfferPrice({
+    isMocked: Boolean(mockMode),
+    onMockMutate: (offerId, priceNis) => {
+      const snapshot = mockState;
+      updateMockState((prev) => ({
+        ...prev,
+        needsConfirmation: prev.needsConfirmation.map((item) =>
+          item.id === offerId
             ? {
-                ...offer,
-                price_nis: priceNis,
-                updated_at: new Date().toISOString(),
+                ...item,
+                priceNis,
+                updatedAt: new Date().toISOString(),
+                mockPriceLabel: "السعر الآن",
               }
-            : offer,
-        );
-
-      queryClient.setQueryData(
-        ["merchant", "offers", "needs_confirmation"],
-        patchOffer(prevNeeds),
-      );
-      queryClient.setQueryData(
-        ["merchant", "offers", "recently_updated"],
-        patchOffer(prevRecent),
-      );
-
-      return { prevNeeds, prevRecent };
+            : item,
+        ),
+        recentOffers: prev.recentOffers.map((item) =>
+          item.id === offerId
+            ? {
+                ...item,
+                priceNis,
+                updatedAt: new Date().toISOString(),
+                mockRecentEventLabel: "تحدّث السعر الآن",
+              }
+            : item,
+        ),
+      }));
+      return snapshot;
     },
-    onError: (_err, _vars, context) => {
-      if (
-        mockMode &&
-        context?.mockSnapshot !== undefined &&
-        context.mockSnapshot !== null
-      ) {
-        const restored = context.mockSnapshot;
-        setMockOverrides((prev) => ({ ...prev, [mockMode]: restored }));
-        return;
-      }
-      if (context && "prevNeeds" in context) {
-        queryClient.setQueryData(
-          ["merchant", "offers", "needs_confirmation"],
-          context.prevNeeds,
-        );
-      }
-      if (context && "prevRecent" in context) {
-        queryClient.setQueryData(
-          ["merchant", "offers", "recently_updated"],
-          context.prevRecent,
-        );
-      }
-    },
-    onSuccess: () => {
-      if (!mockMode) {
-        void queryClient.invalidateQueries({ queryKey: ["merchant", "offers"] });
-        void queryClient.invalidateQueries({
-          queryKey: ["merchant", "dashboard"],
-        });
+    onMockRollback: (snapshot) => {
+      if (mockMode && snapshot) {
+        setMockOverrides((prev) => ({
+          ...prev,
+          [mockMode]: snapshot as MockOverviewState,
+        }));
       }
     },
   });
 
-  const confirmMutation = useMutation({
-    mutationFn: async ({
+  const baseConfirmMutation = useConfirmAvailability({
+    isMocked: Boolean(mockMode),
+    onMockMutate: (offerId, availabilityStatus) => {
+      const snapshot = mockState;
+      if (availabilityStatus === "available") {
+        setJustConfirmedIds((prev) => ({ ...prev, [offerId]: true }));
+      }
+      return snapshot;
+    },
+    onMockRollback: (snapshot) => {
+      if (mockMode && snapshot) {
+        setMockOverrides((prev) => ({
+          ...prev,
+          [mockMode]: snapshot as MockOverviewState,
+        }));
+      }
+    },
+  });
+
+  const confirmAvailability = useCallback(
+    async ({
       offerId,
       availabilityStatus,
     }: {
       offerId: string;
       availabilityStatus: "available" | "unavailable";
     }) => {
-      if (mockMode) {
-        await new Promise((resolve) => window.setTimeout(resolve, 400));
-        return null;
-      }
-      return apiPost<OfferResponseDto>(
-        `/merchant/offers/${offerId}/confirm-availability`,
-        { availability_status: availabilityStatus },
-      );
-    },
-    onMutate: async ({ offerId, availabilityStatus }) => {
-      const nowIso = new Date().toISOString();
-
-      if (mockMode) {
-        const snapshot = mockState;
-        if (availabilityStatus === "available") {
-          setJustConfirmedIds((prev) => ({ ...prev, [offerId]: true }));
-        }
-        return { mockSnapshot: snapshot, nowIso };
-      }
-
-      await queryClient.cancelQueries({ queryKey: ["merchant", "offers"] });
-      await queryClient.cancelQueries({ queryKey: ["merchant", "dashboard"] });
-
-      const prevNeeds = queryClient.getQueryData<OfferResponseDto[]>([
-        "merchant",
-        "offers",
-        "needs_confirmation",
-      ]);
-      const prevRecent = queryClient.getQueryData<OfferResponseDto[]>([
-        "merchant",
-        "offers",
-        "recently_updated",
-      ]);
-      const prevDash = queryClient.getQueryData<MerchantDashboardDto>([
-        "merchant",
-        "dashboard",
-      ]);
-
       if (availabilityStatus === "available") {
         setJustConfirmedIds((prev) => ({ ...prev, [offerId]: true }));
       }
-
-      if (prevDash?.counts) {
-        queryClient.setQueryData<MerchantDashboardDto>(
-          ["merchant", "dashboard"],
-          {
-            ...prevDash,
-            counts: {
-              ...prevDash.counts,
-              needs_confirmation: Math.max(
-                0,
-                prevDash.counts.needs_confirmation - 1,
-              ),
-              unavailable:
-                availabilityStatus === "unavailable"
-                  ? prevDash.counts.unavailable + 1
-                  : prevDash.counts.unavailable,
-            },
-          },
-        );
+      try {
+        await baseConfirmMutation.mutateAsync({ offerId, availabilityStatus });
+      } catch (err) {
+        setJustConfirmedIds((prev) => {
+          const next = { ...prev };
+          delete next[offerId];
+          return next;
+        });
+        throw err;
       }
 
-      return { prevNeeds, prevRecent, prevDash, nowIso };
-    },
-    onError: (_err, { offerId }, context) => {
-      setJustConfirmedIds((prev) => {
-        const next = { ...prev };
-        delete next[offerId];
-        return next;
-      });
-      if (
-        mockMode &&
-        context?.mockSnapshot !== undefined &&
-        context.mockSnapshot !== null
-      ) {
-        const restored = context.mockSnapshot;
-        setMockOverrides((prev) => ({ ...prev, [mockMode]: restored }));
-        return;
-      }
-      if (context && "prevNeeds" in context) {
-        queryClient.setQueryData(
-          ["merchant", "offers", "needs_confirmation"],
-          context.prevNeeds,
-        );
-      }
-      if (context && "prevRecent" in context) {
-        queryClient.setQueryData(
-          ["merchant", "offers", "recently_updated"],
-          context.prevRecent,
-        );
-      }
-      if (context && "prevDash" in context) {
-        queryClient.setQueryData(["merchant", "dashboard"], context.prevDash);
-      }
-    },
-    onSuccess: (_data, { offerId, availabilityStatus }) => {
       if (mockMode) {
         const applyRemoval = () => {
           setJustConfirmedIds((prev) => {
@@ -629,7 +413,7 @@ export function useMerchantOverview() {
         return;
       }
 
-      const invalidate = () => {
+      const cleanup = () => {
         setJustConfirmedIds((prev) => {
           const next = { ...prev };
           delete next[offerId];
@@ -642,12 +426,13 @@ export function useMerchantOverview() {
       };
 
       if (availabilityStatus === "available") {
-        window.setTimeout(invalidate, 1100);
+        window.setTimeout(cleanup, 1100);
       } else {
-        invalidate();
+        cleanup();
       }
     },
-  });
+    [baseConfirmMutation, mockMode, queryClient, updateMockState],
+  );
 
   const retryAll = useCallback(() => {
     if (mockMode) {
@@ -693,22 +478,24 @@ export function useMerchantOverview() {
   }, [mockMode, recentOffersQuery]);
 
   const liveNeedsConfirmation = useMemo(() => {
-    const source =
-      needsConfirmationQuery.data ??
-      dashboardQuery.data?.needs_confirmation_offers ??
-      [];
-    return source.map(mapOfferDto);
+    if (needsConfirmationQuery.data?.items) {
+      return needsConfirmationQuery.data.items;
+    }
+    return (dashboardQuery.data?.needs_confirmation_offers ?? []).map(
+      mapOfferDto,
+    );
   }, [
     dashboardQuery.data?.needs_confirmation_offers,
     needsConfirmationQuery.data,
   ]);
 
   const liveRecentOffers = useMemo(() => {
-    const source =
-      recentOffersQuery.data ??
-      dashboardQuery.data?.recently_updated_offers ??
-      [];
-    return source.map(mapOfferDto);
+    if (recentOffersQuery.data?.items) {
+      return recentOffersQuery.data.items;
+    }
+    return (dashboardQuery.data?.recently_updated_offers ?? []).map(
+      mapOfferDto,
+    );
   }, [dashboardQuery.data?.recently_updated_offers, recentOffersQuery.data]);
 
   const liveOpportunities = useMemo(() => {
@@ -765,9 +552,9 @@ export function useMerchantOverview() {
       savingPriceOfferId: priceMutation.isPending
         ? priceMutation.variables?.offerId ?? null
         : null,
-      confirmAvailability: confirmMutation.mutateAsync,
-      confirmingOfferId: confirmMutation.isPending
-        ? confirmMutation.variables?.offerId ?? null
+      confirmAvailability,
+      confirmingOfferId: baseConfirmMutation.isPending
+        ? baseConfirmMutation.variables?.offerId ?? null
         : null,
       retryAll,
     };
@@ -847,9 +634,9 @@ export function useMerchantOverview() {
     savingPriceOfferId: priceMutation.isPending
       ? priceMutation.variables?.offerId ?? null
       : null,
-    confirmAvailability: confirmMutation.mutateAsync,
-    confirmingOfferId: confirmMutation.isPending
-      ? confirmMutation.variables?.offerId ?? null
+    confirmAvailability,
+    confirmingOfferId: baseConfirmMutation.isPending
+      ? baseConfirmMutation.variables?.offerId ?? null
       : null,
     retryAll,
   };

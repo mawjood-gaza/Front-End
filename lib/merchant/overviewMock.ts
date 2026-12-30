@@ -1,4 +1,9 @@
-import type { StatusBadgeVariant } from "@/components/ui/StatusBadge";
+import {
+  getOfferStatusVariant,
+  type MerchantOfferItem,
+} from "@/lib/merchant/offers";
+
+export { getOfferStatusVariant };
 
 export type OverviewMockMode =
   | "1"
@@ -9,21 +14,7 @@ export type OverviewMockMode =
   | "load"
   | "net";
 
-export type DashboardOfferItem = {
-  id: string;
-  name: string;
-  specLine: string;
-  imageUrl: string | null;
-  priceNis: number;
-  availabilityStatus: "available" | "unavailable";
-  freshnessTier: "fresh" | "stale" | "unconfirmed";
-  lastConfirmedAt: string;
-  updatedAt: string;
-  priceUpdatedAt?: string;
-  mockPriceLabel?: string;
-  mockConfirmLabel?: string;
-  mockRecentEventLabel?: string;
-};
+export type DashboardOfferItem = MerchantOfferItem;
 
 export type DashboardOpportunityItem = {
   id: string;
@@ -75,15 +66,6 @@ export function parseOverviewMockMode(raw: string | null): OverviewMockMode | nu
   return (VALID_MOCK_MODES as readonly string[]).includes(raw)
     ? (raw as OverviewMockMode)
     : null;
-}
-
-export function getOfferStatusVariant(
-  item: Pick<DashboardOfferItem, "availabilityStatus" | "freshnessTier">,
-): StatusBadgeVariant {
-  if (item.availabilityStatus === "unavailable") return "unavailable";
-  if (item.freshnessTier === "stale") return "outdated";
-  if (item.freshnessTier === "unconfirmed") return "unconfirmed";
-  return "available";
 }
 
 export type MockOverviewState = {
@@ -149,6 +131,9 @@ export function createInitialMockState(mode: OverviewMockMode): MockOverviewStat
             id: "mock-offer-cable",
             name: "كابل شحن USB-C",
             specLine: "طول 1 متر",
+            specEntries: [],
+            categoryId: "cat-cables",
+            categoryName: "إلكترونيات",
             imageUrl: "/images/product-cable.png",
             priceNis: 25,
             availabilityStatus: "available",
@@ -162,6 +147,9 @@ export function createInitialMockState(mode: OverviewMockMode): MockOverviewStat
             id: "mock-offer-buds",
             name: "سماعات لاسلكية",
             specLine: "بلوتوث",
+            specEntries: [],
+            categoryId: "cat-audio",
+            categoryName: "إلكترونيات",
             imageUrl: "/images/product-buds.png",
             priceNis: 165,
             availabilityStatus: "available",
@@ -175,6 +163,9 @@ export function createInitialMockState(mode: OverviewMockMode): MockOverviewStat
             id: "mock-offer-wired",
             name: "سماعات سلكية",
             specLine: "منفذ USB-C",
+            specEntries: [],
+            categoryId: "cat-audio",
+            categoryName: "إلكترونيات",
             imageUrl: null,
             priceNis: 40,
             availabilityStatus: "available",
@@ -191,6 +182,9 @@ export function createInitialMockState(mode: OverviewMockMode): MockOverviewStat
       id: "mock-recent-s25",
       name: "شاحن سامسونج 25 واط",
       specLine: "",
+      specEntries: [],
+      categoryId: "cat-chargers",
+      categoryName: "إلكترونيات",
       imageUrl: "/images/product-s25.png",
       priceNis: 120,
       availabilityStatus: "available",
@@ -203,6 +197,9 @@ export function createInitialMockState(mode: OverviewMockMode): MockOverviewStat
       id: "mock-recent-anker",
       name: "شاحن Anker 20 واط",
       specLine: "",
+      specEntries: [],
+      categoryId: "cat-chargers",
+      categoryName: "إلكترونيات",
       imageUrl: "/images/product-anker.png",
       priceNis: 85,
       availabilityStatus: "available",
@@ -215,6 +212,9 @@ export function createInitialMockState(mode: OverviewMockMode): MockOverviewStat
       id: "mock-recent-pb",
       name: "باور بانك Anker",
       specLine: "",
+      specEntries: [],
+      categoryId: "cat-electronics",
+      categoryName: "إلكترونيات",
       imageUrl: null,
       priceNis: 90,
       availabilityStatus: "available",
@@ -227,6 +227,9 @@ export function createInitialMockState(mode: OverviewMockMode): MockOverviewStat
       id: "mock-recent-lightning",
       name: "كابل شحن Lightning",
       specLine: "",
+      specEntries: [],
+      categoryId: "cat-cables",
+      categoryName: "إلكترونيات",
       imageUrl: null,
       priceNis: 30,
       availabilityStatus: "available",
@@ -239,6 +242,9 @@ export function createInitialMockState(mode: OverviewMockMode): MockOverviewStat
       id: "mock-recent-s45",
       name: "شاحن سامسونج 45 واط",
       specLine: "",
+      specEntries: [],
+      categoryId: "cat-chargers",
+      categoryName: "إلكترونيات",
       imageUrl: "/images/product-s25.png",
       priceNis: 150,
       availabilityStatus: "unavailable",
