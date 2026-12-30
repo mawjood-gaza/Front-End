@@ -86,7 +86,16 @@ export function proxy(request: NextRequest) {
     pathname === "/merchant" || pathname.startsWith("/merchant/");
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
 
+  const isDevMockAccess =
+    process.env.NODE_ENV !== "production" &&
+    request.nextUrl.searchParams.has("mockState") &&
+    isMerchantRoute;
+
   if (isMerchantRoute || isAdminRoute) {
+    if (isDevMockAccess) {
+      return NextResponse.next();
+    }
+
     if (!hasSession || !role) {
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("next", `${pathname}${search}`);

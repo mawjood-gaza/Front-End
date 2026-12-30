@@ -1,5 +1,5 @@
-import { StoreApplicationStatusPlaceholder } from "@/components/store-application/StoreApplicationStatusPlaceholder";
+import { StoreApplicationStatusView } from "@/components/store-application/StoreApplicationStatusView";
 
 export default function StoreApplicationStatusPage() {
-  return <StoreApplicationStatusPlaceholder />;
+  return <StoreApplicationStatusView />;
 }

@@ -57,6 +57,11 @@ export const merchantAllRoutes: NavItem<MerchantBadgeKey>[] = [
   ...merchantPrimaryNav,
   ...merchantBottomNav,
   {
+    label: "إضافة منتج",
+    href: "/merchant/products/new",
+    icon: "box",
+  },
+  {
     label: "معلومات المتجر",
     href: "/merchant/store-application",
     icon: "store",
@@ -64,6 +69,11 @@ export const merchantAllRoutes: NavItem<MerchantBadgeKey>[] = [
   {
     label: "حالة طلب المتجر",
     href: "/merchant/store-application/status",
+    icon: "store",
+  },
+  {
+    label: "تعديل طلب المتجر",
+    href: "/merchant/store-application/fix",
     icon: "store",
   },
 ];

@@ -1,10 +1,10 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BellIcon,
   DownIcon,
@@ -12,28 +12,54 @@ import {
   SettingsIcon,
   StoreIcon,
 } from "@/components/icons/MawjoodIcons";
+import type { AreaDto } from "@/components/store-application/types";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { apiGet } from "@/lib/api/client";
 import { logoutAndRedirect } from "@/lib/api/logout";
 import { useMe } from "@/lib/hooks/useMe";
+import { useStoreAccess } from "@/lib/merchant/useStoreAccess";
 import { merchantShellMock } from "@/lib/mock/shell";
 import { getRouteTitle, merchantAllRoutes } from "@/lib/nav";
 
-export function MerchantHeader() {
+export function MerchantHeader({
+  isLocked = false,
+}: {
+  isLocked?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: me } = useMe();
+  const { store, isMocked } = useStoreAccess();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  const areasQuery = useQuery<AreaDto[]>({
+    queryKey: ["public", "areas"],
+    staleTime: 10 * 60 * 1000,
+    queryFn: () => apiGet<AreaDto[]>("/areas"),
+  });
+
   const title = getRouteTitle(pathname, merchantAllRoutes);
-  const storeName = me?.full_name || merchantShellMock.storeName;
+  const storeName = store?.name || me?.full_name || merchantShellMock.storeName;
+
+  const rawStoreImg: unknown = store?.image_url;
   const rawAvatar: unknown = me?.avatar_url;
   const storeAvatar =
-    typeof rawAvatar === "string" && rawAvatar.trim().length > 0
-      ? rawAvatar
-      : merchantShellMock.storeAvatar;
-  const storeArea = merchantShellMock.area;
+    typeof rawStoreImg === "string" && rawStoreImg.trim().length > 0
+      ? rawStoreImg
+      : typeof rawAvatar === "string" && rawAvatar.trim().length > 0
+        ? rawAvatar
+        : merchantShellMock.storeAvatar;
+
+  const storeAreaId = store?.area_id;
+  const storeArea = useMemo(() => {
+    if (!storeAreaId) return merchantShellMock.area;
+    const matched = (areasQuery.data ?? []).find((a) => a.id === storeAreaId);
+    if (matched?.name_ar) return `${matched.name_ar}، غزة`;
+    if (isMocked) return merchantShellMock.area;
+    return merchantShellMock.area;
+  }, [areasQuery.data, isMocked, storeAreaId]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -62,7 +88,7 @@ export function MerchantHeader() {
     <header className="flex h-[60px] w-full shrink-0 items-center gap-2 border-b border-border-subtle bg-background-primary ps-4 pe-3 md:h-[72px] md:ps-6 md:pe-4">
       {/* Mobile compact store avatar (start/right in RTL) */}
       <Link
-        href="/merchant/store"
+        href={isLocked ? "/merchant/store-application/status" : "/merchant/store"}
         aria-label={storeName}
         className="shrink-0 md:hidden"
       >
@@ -129,13 +155,17 @@ export function MerchantHeader() {
             className="absolute end-0 top-full z-50 mt-2 w-56 rounded-md border border-border-default bg-surface-elevated p-1.5 shadow-lg"
           >
             <Link
-              href="/merchant/store"
+              href={
+                isLocked
+                  ? "/merchant/store-application/status"
+                  : "/merchant/store"
+              }
               role="menuitem"
               onClick={() => setMenuOpen(false)}
               className="flex items-center gap-2.5 rounded-sm px-3 py-2 text-body text-text-primary transition-colors hover:bg-background-secondary"
             >
               <StoreIcon className="size-[18px] text-text-secondary" />
-              <span>ملف المتجر</span>
+              <span>{isLocked ? "حالة طلب المتجر" : "ملف المتجر"}</span>
             </Link>
             <Link
               href="/merchant/settings"

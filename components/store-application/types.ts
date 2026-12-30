@@ -1,4 +1,6 @@
 import type { components } from "@/lib/api/schema";
+export { formatArabicDateTime } from "@/lib/format/date";
+export { normalizePalestinianMobile } from "@/lib/format/phone";
 
 export type CategoryDto = components["schemas"]["CategoryResponseDto"];
 export type AreaDto = components["schemas"]["AreaResponseDto"] & {
@@ -119,25 +121,6 @@ export function hasUnsavedDraftData(draft: StoreDraft): boolean {
   );
 }
 
-/**
- * Normalizes Palestinian mobile numbers (059/056 + 7 digits) to +9705XXXXXXXX
- * as expected by RegisterStoreDto.
- */
-export function normalizePalestinianMobile(raw: string): string | null {
-  const cleaned = raw.replace(/[\s()-]/g, "");
-  if (/^05[69]\d{7}$/.test(cleaned)) {
-    return `+970${cleaned.slice(1)}`;
-  }
-  if (/^\+?9705[69]\d{7}$/.test(cleaned)) {
-    return cleaned.startsWith("+") ? cleaned : `+${cleaned}`;
-  }
-  if (/^\+?9725[69]\d{7}$/.test(cleaned)) {
-    const local = cleaned.replace(/^\+?972/, "");
-    return `+970${local}`;
-  }
-  return null;
-}
-
 export function formatArabicTime(hhmm: string): string {
   const [hStr, mStr] = hhmm.split(":");
   const h = Number(hStr);
@@ -209,4 +192,52 @@ export function buildTimeOptions(): Array<{ value: string; label: string }> {
     }
   }
   return options;
+}
+
+export function safeText(val: unknown): string {
+  return typeof val === "string" ? val : "";
+}
+
+export function fromBackendWorkingHours(raw: unknown): WorkingHoursMap {
+  const base = createDefaultWorkingHours();
+  if (!raw || typeof raw !== "object") return base;
+  const record = raw as Record<string, unknown>;
+
+  for (const { key } of DAYS_ORDER) {
+    const item = record[key];
+    if (item && typeof item === "object") {
+      const d = item as {
+        is_open?: unknown;
+        open?: unknown;
+        close?: unknown;
+      };
+      base[key] = {
+        is_open: Boolean(d.is_open),
+        open: typeof d.open === "string" && d.open ? d.open : "09:00",
+        close: typeof d.close === "string" && d.close ? d.close : "21:00",
+      };
+    }
+  }
+
+  return base;
+}
+
+export function resolveCategoryPair(
+  categories: CategoryDto[],
+  targetId?: string,
+): {
+  mainCategory?: CategoryDto;
+  subCategory?: CategoryDto;
+} {
+  if (!targetId) return {};
+  for (const main of categories) {
+    if (main.id === targetId) {
+      return { mainCategory: main, subCategory: undefined };
+    }
+    const sub = (main.children ?? []).find((c) => c.id === targetId);
+    if (sub) {
+      return { mainCategory: main, subCategory: sub };
+    }
+  }
+  return {};
 }

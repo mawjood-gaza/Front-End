@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  LockIcon,
   LogoutIcon,
   MenuIcon,
   NavIcon,
@@ -20,6 +21,13 @@ import {
   type NavItem,
 } from "@/lib/nav";
 
+const LOCKED_PRIMARY_HREFS = new Set([
+  "/merchant/products",
+  "/merchant/import",
+  "/merchant/opportunities",
+  "/merchant/store",
+]);
+
 function isRouteActive(pathname: string, href: string): boolean {
   if (href === "/merchant") {
     return pathname === "/merchant";
@@ -32,14 +40,45 @@ function MerchantNavLink({
   active,
   collapsed,
   badge,
+  locked = false,
   onNavigate,
 }: {
   item: NavItem<MerchantBadgeKey>;
   active: boolean;
   collapsed: boolean;
   badge?: number;
+  locked?: boolean;
   onNavigate?: () => void;
 }) {
+  if (locked) {
+    if (collapsed) {
+      return (
+        <div
+          aria-disabled="true"
+          title={`${item.label} (مقفل حتى الاعتماد)`}
+          aria-label={`${item.label} (مقفل حتى الاعتماد)`}
+          className="relative flex size-12 shrink-0 cursor-not-allowed items-center justify-center rounded-md text-text-disabled"
+        >
+          <NavIcon name={item.icon} />
+          <LockIcon className="absolute end-1.5 bottom-1.5 size-3.5 text-text-disabled" />
+        </div>
+      );
+    }
+
+    return (
+      <div
+        aria-disabled="true"
+        className="relative flex h-12 w-full shrink-0 cursor-not-allowed items-center gap-3 rounded-md ps-[14px] pe-3 text-text-disabled"
+      >
+        <NavIcon name={item.icon} />
+        <span className="min-w-0 flex-1 truncate text-start text-label-lg">
+          {item.label}
+        </span>
+        <LockIcon className="size-4 shrink-0 text-text-disabled" />
+      </div>
+    );
+  }
+
   if (collapsed) {
     return (
       <Link
@@ -95,10 +134,12 @@ function MerchantNavLink({
 
 function MerchantSidebarContent({
   collapsed,
+  isLocked,
   onToggleCollapse,
   onNavigate,
 }: {
   collapsed: boolean;
+  isLocked: boolean;
   onToggleCollapse: () => void;
   onNavigate?: () => void;
 }) {
@@ -120,7 +161,11 @@ function MerchantSidebarContent({
         </button>
       ) : (
         <div className="flex w-full shrink-0 items-center justify-between">
-          <Link href="/merchant" onClick={onNavigate} className="shrink-0 rounded-md">
+          <Link
+            href="/merchant"
+            onClick={onNavigate}
+            className="shrink-0 rounded-md"
+          >
             <Image
               src="/images/mawjood-logo.png"
               alt="موجود"
@@ -145,20 +190,24 @@ function MerchantSidebarContent({
       <div className="h-4 w-2 shrink-0" />
 
       <nav className="flex w-full flex-col gap-1">
-        {merchantPrimaryNav.map((item) => (
-          <MerchantNavLink
-            key={item.href}
-            item={item}
-            active={isRouteActive(pathname, item.href)}
-            collapsed={collapsed}
-            badge={
-              item.badgeKey
-                ? merchantShellMock.badges[item.badgeKey]
-                : undefined
-            }
-            onNavigate={onNavigate}
-          />
-        ))}
+        {merchantPrimaryNav.map((item) => {
+          const itemLocked = isLocked && LOCKED_PRIMARY_HREFS.has(item.href);
+          return (
+            <MerchantNavLink
+              key={item.href}
+              item={item}
+              active={!itemLocked && isRouteActive(pathname, item.href)}
+              collapsed={collapsed}
+              locked={itemLocked}
+              badge={
+                !itemLocked && item.badgeKey
+                  ? merchantShellMock.badges[item.badgeKey]
+                  : undefined
+              }
+              onNavigate={onNavigate}
+            />
+          );
+        })}
       </nav>
 
       <div className="flex-1" />
@@ -208,7 +257,9 @@ function MerchantSidebarContent({
             <span className="inline-flex size-5 shrink-0 items-center justify-center">
               <LogoutIcon />
             </span>
-            <span className="flex-1 text-start text-label-lg">تسجيل الخروج</span>
+            <span className="flex-1 text-start text-label-lg">
+              تسجيل الخروج
+            </span>
           </button>
         )}
       </nav>
@@ -216,7 +267,11 @@ function MerchantSidebarContent({
   );
 }
 
-export function MerchantSidebar() {
+export function MerchantSidebar({
+  isLocked = false,
+}: {
+  isLocked?: boolean;
+}) {
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
   const [tabletOverlayOpen, setTabletOverlayOpen] = useState(false);
   const drawerRef = useRef<HTMLElement>(null);
@@ -252,6 +307,7 @@ export function MerchantSidebar() {
       >
         <MerchantSidebarContent
           collapsed
+          isLocked={isLocked}
           onToggleCollapse={() => setTabletOverlayOpen(true)}
         />
       </aside>
@@ -274,6 +330,7 @@ export function MerchantSidebar() {
           >
             <MerchantSidebarContent
               collapsed={false}
+              isLocked={isLocked}
               onToggleCollapse={closeTabletOverlay}
               onNavigate={closeTabletOverlay}
             />
@@ -292,6 +349,7 @@ export function MerchantSidebar() {
       >
         <MerchantSidebarContent
           collapsed={desktopCollapsed}
+          isLocked={isLocked}
           onToggleCollapse={() => setDesktopCollapsed((prev) => !prev)}
         />
       </aside>

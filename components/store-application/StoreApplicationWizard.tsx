@@ -15,6 +15,7 @@ import {
 } from "react";
 import { AuthAlert } from "@/components/auth/AuthAlert";
 import {
+  AlertIcon,
   CheckCircleIcon,
   DownIcon,
   FileIcon,
@@ -23,15 +24,20 @@ import {
   UploadIcon,
 } from "@/components/icons/MawjoodIcons";
 import { HoursDialog } from "@/components/store-application/HoursDialog";
+import { StoreReviewSummary } from "@/components/store-application/StoreReviewSummary";
 import { StoreStepper } from "@/components/store-application/StoreStepper";
 import { StoreTopBar } from "@/components/store-application/StoreTopBar";
 import {
   ALLOWED_STORE_IMAGE_MIME,
   createEmptyDraft,
   formatWorkingHoursSummary,
+  fromBackendWorkingHours,
+  GAZA_CENTER,
   hasUnsavedDraftData,
   MAX_STORE_IMAGE_BYTES,
   normalizePalestinianMobile,
+  resolveCategoryPair,
+  safeText,
   STORE_DRAFT_STORAGE_KEY,
   toBackendWorkingHours,
   type AreaDto,
@@ -47,10 +53,12 @@ import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TextField } from "@/components/ui/TextField";
 import { useToast } from "@/components/ui/Toast";
-import { ApiError, apiGet, apiPost } from "@/lib/api/client";
+import { ApiError, apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { getApiErrorMessage, getFieldErrors } from "@/lib/api/errors";
+import { formatLocalPhoneDisplay } from "@/lib/format/phone";
 import type { components } from "@/lib/api/schema";
 import { useMe } from "@/lib/hooks/useMe";
+import { useStoreAccess } from "@/lib/merchant/useStoreAccess";
 
 const StoreLocationMap = dynamic(
   () =>
@@ -158,24 +166,59 @@ function readStoredDraft(): StoreDraft {
   }
 }
 
-const emptySubscribe = () => () => {};
-
-function ReviewRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-body">
-      <span className="text-text-secondary">{label}</span>
-      <span className="text-label text-text-primary" dir="auto">
-        {value}
-      </span>
-    </div>
+function buildDraftFromStore(
+  store: StoreDto,
+  categories: CategoryDto[],
+): StoreDraft {
+  const { mainCategory, subCategory } = resolveCategoryPair(
+    categories,
+    store.primary_category_id,
   );
+  const imageUrl = safeText(store.image_url);
+  const imageFileName = imageUrl
+    ? imageUrl.split("/").pop()?.split("?")[0] || "صورة-المتجر.jpg"
+    : "";
+
+  return {
+    step: 1,
+    name: store.name ?? "",
+    mainCategoryId: mainCategory?.id ?? "",
+    subCategoryId: subCategory?.id ?? store.primary_category_id ?? "",
+    areaId: store.area_id ?? "",
+    address: "",
+    hasPin: Boolean(store.has_coordinates),
+    latitude:
+      typeof store.latitude === "number" ? store.latitude : GAZA_CENTER.lat,
+    longitude:
+      typeof store.longitude === "number" ? store.longitude : GAZA_CENTER.lng,
+    whatsapp: formatLocalPhoneDisplay(safeText(store.whatsapp)),
+    phone: formatLocalPhoneDisplay(store.phone ?? ""),
+    description: safeText(store.description),
+    hoursSet: true,
+    hours: fromBackendWorkingHours(store.working_hours),
+    imageUrl,
+    imageName: imageFileName,
+  };
 }
 
-export function StoreApplicationWizard() {
+const emptySubscribe = () => () => {};
+
+export function StoreApplicationWizard({
+  mode = "create",
+}: {
+  mode?: "create" | "fix";
+}) {
+  const isFixMode = mode === "fix";
   const router = useRouter();
   const queryClient = useQueryClient();
   const toast = useToast();
   const { data: me, isLoading: meLoading } = useMe();
+  const {
+    state: accessState,
+    store: existingStore,
+    isLoading: accessLoading,
+    isMocked,
+  } = useStoreAccess();
 
   const hydrated = useSyncExternalStore(
     emptySubscribe,
@@ -183,7 +226,10 @@ export function StoreApplicationWizard() {
     () => false,
   );
 
-  const [draft, setDraft] = useState<StoreDraft>(readStoredDraft);
+  const [draft, setDraft] = useState<StoreDraft>(() =>
+    isFixMode ? createEmptyDraft() : readStoredDraft(),
+  );
+  const [fixPrefilled, setFixPrefilled] = useState(false);
 
   const [outcome, setOutcome] = useState<"wizard" | "submitted" | "duplicate">(
     "wizard",
@@ -235,8 +281,9 @@ export function StoreApplicationWizard() {
   const whatsappRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Access guards based on user profile
+  // Access guards
   useEffect(() => {
+    if (isMocked) return;
     if (!me) return;
     if (me.platform_role === "ADMIN") {
       router.replace("/admin");
@@ -245,61 +292,27 @@ export function StoreApplicationWizard() {
     if (me.platform_role === "MERCHANT" && !me.email_verified) {
       router.replace("/verify-email");
     }
-  }, [me, router]);
+  }, [me, isMocked, router]);
 
-  // Check if merchant already has a store / pending application
-  const canCheckStore = Boolean(
-    me && me.platform_role === "MERCHANT" && me.email_verified,
-  );
-  const storeQuery = useQuery<StoreDto | null>({
-    queryKey: ["merchant", "store"],
-    enabled: canCheckStore,
-    staleTime: 30_000,
-    queryFn: async () => {
-      try {
-        return await apiGet<StoreDto>("/merchant/store");
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 404) {
-          return null;
-        }
-        throw err;
-      }
-    },
-  });
-
-  const isDuplicateStore = Boolean(
-    storeQuery.data && storeQuery.data.status !== "approved",
-  );
-  const effectiveOutcome =
-    outcome === "submitted"
-      ? "submitted"
-      : outcome === "duplicate" || isDuplicateStore
-        ? "duplicate"
-        : "wizard";
-
+  // Route guard based on store access state
   useEffect(() => {
-    const store = storeQuery.data;
-    if (!store) return;
-    if (store.status === "approved") {
+    if (accessLoading || isMocked) return;
+    if (accessState === "approved") {
       router.replace("/merchant");
       return;
     }
-    try {
-      localStorage.removeItem(STORE_DRAFT_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
+    if (!isFixMode && accessState !== "no_store") {
+      router.replace("/merchant/store-application/status");
+      return;
     }
-  }, [storeQuery.data, router]);
-
-  // Persist draft to localStorage while active in wizard
-  useEffect(() => {
-    if (!hydrated || effectiveOutcome !== "wizard") return;
-    try {
-      localStorage.setItem(STORE_DRAFT_STORAGE_KEY, JSON.stringify(draft));
-    } catch {
-      // Ignore quota / private mode errors
+    if (isFixMode) {
+      if (accessState === "no_store") {
+        router.replace("/merchant/store-application");
+      } else if (accessState !== "needs_changes") {
+        router.replace("/merchant/store-application/status");
+      }
     }
-  }, [draft, hydrated, effectiveOutcome]);
+  }, [accessLoading, accessState, isFixMode, isMocked, router]);
 
   // Public categories & areas queries
   const categoriesQuery = useQuery<CategoryDto[]>({
@@ -314,6 +327,26 @@ export function StoreApplicationWizard() {
     staleTime: 10 * 60 * 1000,
     queryFn: () => apiGet<AreaDto[]>("/areas"),
   });
+
+  // Prefill edit mode once store & categories are ready
+  useEffect(() => {
+    if (!isFixMode || fixPrefilled || !existingStore || !categoriesQuery.data) {
+      return;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time async prefill from fetched store record
+    setDraft(buildDraftFromStore(existingStore, categoriesQuery.data));
+    setFixPrefilled(true);
+  }, [isFixMode, fixPrefilled, existingStore, categoriesQuery.data]);
+
+  // Persist draft to localStorage while active in create wizard
+  useEffect(() => {
+    if (!hydrated || isFixMode || outcome !== "wizard") return;
+    try {
+      localStorage.setItem(STORE_DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    } catch {
+      // Ignore quota / private mode errors
+    }
+  }, [draft, hydrated, isFixMode, outcome]);
 
   const mainCategories = useMemo(() => {
     const items = categoriesQuery.data ?? [];
@@ -429,7 +462,7 @@ export function StoreApplicationWizard() {
   }
 
   function handleStep2Next() {
-    if (!draft.address.trim()) {
+    if (!isFixMode && !draft.address.trim()) {
       setAddressError("اكتب عنوان يوصل الناس");
       setStep2Alert(null);
       addressRef.current?.focus();
@@ -621,6 +654,20 @@ export function StoreApplicationWizard() {
     }
 
     try {
+      if (isFixMode) {
+        const updatePayload: components["schemas"]["UpdateStoreApplicationDto"] = {
+          ...payload,
+          image_url:
+            draft.imageUrl && !draft.imageUrl.startsWith("mock")
+              ? (draft.imageUrl as unknown as Record<string, never>)
+              : null,
+        };
+        await apiPatch<StoreDto>("/merchant/store/application", updatePayload);
+        await queryClient.invalidateQueries({ queryKey: ["merchant", "store"] });
+        router.replace("/merchant/store-application/status");
+        return;
+      }
+
       await apiPost<StoreDto>("/merchant/store", payload);
 
       try {
@@ -632,7 +679,7 @@ export function StoreApplicationWizard() {
       setOutcome("submitted");
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.status === 409 || err.code === "STORE_ALREADY_EXISTS") {
+        if (!isFixMode && (err.status === 409 || err.code === "STORE_ALREADY_EXISTS")) {
           try {
             localStorage.removeItem(STORE_DRAFT_STORAGE_KEY);
           } catch {
@@ -777,10 +824,15 @@ export function StoreApplicationWizard() {
   }
 
   const unsaved =
-    effectiveOutcome === "wizard" && hasUnsavedDraftData(draft);
+    !isFixMode && outcome === "wizard" && hasUnsavedDraftData(draft);
 
-  // Initial check skeleton
-  if (!hydrated || meLoading || (canCheckStore && storeQuery.isLoading)) {
+  // Loading skeleton
+  if (
+    !hydrated ||
+    (!isMocked && meLoading) ||
+    accessLoading ||
+    (isFixMode && !fixPrefilled && categoriesQuery.isLoading)
+  ) {
     return (
       <div className="flex min-h-screen w-full flex-col bg-background-primary text-text-primary">
         <StoreTopBar />
@@ -805,9 +857,9 @@ export function StoreApplicationWizard() {
     );
   }
 
-  // Success or duplicate submission screen
-  if (effectiveOutcome === "submitted" || effectiveOutcome === "duplicate") {
-    const isDup = effectiveOutcome === "duplicate";
+  // Success or 409 duplicate screen (create mode)
+  if (!isFixMode && (outcome === "submitted" || outcome === "duplicate")) {
+    const isDup = outcome === "duplicate";
     return (
       <div className="flex min-h-screen w-full flex-col bg-background-primary text-text-primary">
         <StoreTopBar />
@@ -847,11 +899,41 @@ export function StoreApplicationWizard() {
     );
   }
 
+  const rejectionReason = safeText(existingStore?.rejection_reason);
+  const categorySummary =
+    selectedMainCategory && selectedSubCategory
+      ? `${selectedMainCategory.name_ar}، ${selectedSubCategory.name_ar}`
+      : selectedSubCategory?.name_ar ?? selectedMainCategory?.name_ar ?? "—";
+
   return (
     <div className="flex min-h-screen w-full flex-col bg-background-primary text-text-primary">
       <StoreTopBar hasUnsavedData={unsaved} />
 
       <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col gap-5 px-4 pt-6 pb-24 md:py-8">
+        {isFixMode && (
+          <div className="flex flex-col gap-3 rounded-md border border-border-subtle bg-surface-default p-4 md:p-6">
+            <div className="flex flex-col gap-1 text-start">
+              <h1 className="text-h2 text-text-primary">عدّل المطلوب بس</h1>
+              <p className="text-body text-text-secondary">
+                عدّل المطلوب وابعته مرة ثانية. باقي معلوماتك محفوظة.
+              </p>
+            </div>
+            <div
+              role="alert"
+              className="flex w-full items-start gap-3 rounded-md bg-status-outdated-surface px-4 py-3 text-start"
+            >
+              <AlertIcon className="mt-0.5 size-6 shrink-0 text-status-outdated" />
+              <div className="min-w-0 flex-1">
+                <p className="text-label text-status-outdated">سبب الإدارة</p>
+                <p className="mt-0.5 text-body-sm text-text-primary">
+                  {rejectionReason ||
+                    "يرجى مراجعة البيانات المطلوبة وتحديثها."}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         <StoreStepper
           currentStep={draft.step}
           onSelectStep={goToStep}
@@ -863,7 +945,7 @@ export function StoreApplicationWizard() {
           {draft.step === 1 && (
             <>
               <div className="flex flex-col gap-1 text-start">
-                <h1 className="text-h2 text-text-primary">معلومات المتجر</h1>
+                <h2 className="text-h2 text-text-primary">معلومات المتجر</h2>
                 <p className="text-body text-text-secondary">
                   هيك بيظهر متجرك للناس بعد الاعتماد.
                 </p>
@@ -931,11 +1013,26 @@ export function StoreApplicationWizard() {
                 />
               </div>
 
-              <div className="flex w-full items-center justify-end pt-1 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:border-t max-md:border-border-subtle max-md:bg-surface-default max-md:px-4 max-md:pt-3 max-md:pb-[calc(12px+env(safe-area-inset-bottom))]">
+              <div
+                className={`flex w-full items-center gap-3 pt-1 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:border-t max-md:border-border-subtle max-md:bg-surface-default max-md:px-4 max-md:pt-3 max-md:pb-[calc(12px+env(safe-area-inset-bottom))] ${
+                  isFixMode ? "justify-between" : "justify-end"
+                }`}
+              >
+                {isFixMode && (
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      router.push("/merchant/store-application/status")
+                    }
+                    className="max-md:flex-1"
+                  >
+                    رجوع
+                  </Button>
+                )}
                 <Button
                   variant="primary"
                   onClick={handleStep1Next}
-                  className="max-md:w-full"
+                  className={isFixMode ? "max-md:flex-1" : "max-md:w-full"}
                 >
                   التالي: الموقع
                 </Button>
@@ -947,7 +1044,7 @@ export function StoreApplicationWizard() {
           {draft.step === 2 && (
             <>
               <div className="flex flex-col gap-1 text-start">
-                <h1 className="text-h2 text-text-primary">وين متجرك؟</h1>
+                <h2 className="text-h2 text-text-primary">وين متجرك؟</h2>
                 <p className="text-body text-text-secondary">
                   بنستخدم الموقع عشان الناس توصلك وعشان نبعتلك طلبات منطقتك.
                 </p>
@@ -976,7 +1073,11 @@ export function StoreApplicationWizard() {
 
                 <TextField
                   ref={addressRef}
-                  label="العنوان وعلامة قريبة"
+                  label={
+                    isFixMode
+                      ? "العنوان وعلامة قريبة (اختياري)"
+                      : "العنوان وعلامة قريبة"
+                  }
                   placeholder="الشارع وأقرب معلم معروف"
                   value={draft.address}
                   onChange={(e) => {
@@ -1036,7 +1137,7 @@ export function StoreApplicationWizard() {
           {draft.step === 3 && (
             <>
               <div className="flex flex-col gap-1 text-start">
-                <h1 className="text-h2 text-text-primary">التواصل والدوام</h1>
+                <h2 className="text-h2 text-text-primary">التواصل والدوام</h2>
               </div>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1126,7 +1227,6 @@ export function StoreApplicationWizard() {
                 />
               </div>
 
-              {/* Store image upload */}
               <div className="flex w-full flex-col gap-2">
                 <span className="text-start text-label-lg text-text-primary">
                   صورة المتجر (اختيارية)
@@ -1168,7 +1268,10 @@ export function StoreApplicationWizard() {
                     </span>
 
                     <div className="min-w-0 flex-1 text-start">
-                      <p className="truncate text-label text-text-primary" dir="auto">
+                      <p
+                        className="truncate text-label text-text-primary"
+                        dir="auto"
+                      >
                         {draft.imageName || "صورة-المتجر.jpg"}
                       </p>
                       <p className="text-body-sm text-text-secondary">
@@ -1251,9 +1354,9 @@ export function StoreApplicationWizard() {
           {draft.step === 4 && (
             <>
               <div className="flex flex-col gap-1 text-start">
-                <h1 className="text-h2 text-text-primary">
+                <h2 className="text-h2 text-text-primary">
                   راجع طلبك قبل الإرسال
-                </h1>
+                </h2>
                 <p className="text-body text-text-secondary">
                   بعد الإرسال ما بتقدر تعدّل لحد ما الإدارة ترد.
                 </p>
@@ -1267,94 +1370,20 @@ export function StoreApplicationWizard() {
                 />
               )}
 
-              {/* Group 1: Store Info */}
-              <section className="flex flex-col gap-2 border-t border-border-subtle pt-3">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-h3 text-text-primary">معلومات المتجر</h2>
-                  <Button
-                    variant="text"
-                    size="sm"
-                    disabled={submitting}
-                    onClick={() => goToStep(1)}
-                  >
-                    تعديل
-                  </Button>
-                </div>
-                <ReviewRow label="الاسم" value={draft.name.trim()} />
-                <ReviewRow
-                  label="الفئة"
-                  value={
-                    selectedMainCategory && selectedSubCategory
-                      ? `${selectedMainCategory.name_ar}، ${selectedSubCategory.name_ar}`
-                      : selectedSubCategory?.name_ar ?? "—"
-                  }
-                />
-              </section>
-
-              {/* Group 2: Location */}
-              <section className="flex flex-col gap-2 border-t border-border-subtle pt-3">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-h3 text-text-primary">الموقع</h2>
-                  <Button
-                    variant="text"
-                    size="sm"
-                    disabled={submitting}
-                    onClick={() => goToStep(2)}
-                  >
-                    تعديل
-                  </Button>
-                </div>
-                <ReviewRow
-                  label="المنطقة"
-                  value={selectedArea?.name_ar ?? "—"}
-                />
-                <ReviewRow label="العنوان" value={draft.address.trim()} />
-              </section>
-
-              {/* Group 3: Contact & Hours */}
-              <section className="flex flex-col gap-2 border-t border-border-subtle pt-3">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-h3 text-text-primary">التواصل والدوام</h2>
-                  <Button
-                    variant="text"
-                    size="sm"
-                    disabled={submitting}
-                    onClick={() => goToStep(3)}
-                  >
-                    تعديل
-                  </Button>
-                </div>
-                <ReviewRow label="واتساب" value={draft.whatsapp.trim()} />
-                <ReviewRow
-                  label="التواصل مع الإدارة"
-                  value={draft.phone.trim()}
-                />
-                <ReviewRow
-                  label="الدوام"
-                  value={formatWorkingHoursSummary(draft.hours)}
-                />
-                {draft.description.trim() && (
-                  <ReviewRow label="الوصف" value={draft.description.trim()} />
-                )}
-                {draft.imageUrl && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-body">
-                    <span className="text-text-secondary">صورة المتجر</span>
-                    <div className="flex items-center gap-2">
-                      {!draft.imageUrl.startsWith("mock") && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={draft.imageUrl}
-                          alt={draft.imageName || "صورة المتجر"}
-                          className="size-10 rounded-sm border border-border-default object-cover"
-                        />
-                      )}
-                      <span className="text-label text-text-primary">
-                        {draft.imageName || "تم الرفع"}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </section>
+              <StoreReviewSummary
+                name={draft.name.trim()}
+                categoryLabel={categorySummary}
+                areaLabel={selectedArea?.name_ar ?? "—"}
+                address={draft.address.trim()}
+                whatsapp={draft.whatsapp.trim()}
+                phone={draft.phone.trim()}
+                hoursSummary={formatWorkingHoursSummary(draft.hours)}
+                description={draft.description.trim()}
+                imageUrl={draft.imageUrl}
+                imageName={draft.imageName}
+                onEditStep={(step) => goToStep(step)}
+                disabled={submitting}
+              />
 
               <div className="flex w-full items-center justify-between gap-3 pt-1 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:border-t max-md:border-border-subtle max-md:bg-surface-default max-md:px-4 max-md:pt-3 max-md:pb-[calc(12px+env(safe-area-inset-bottom))]">
                 <Button
@@ -1375,7 +1404,9 @@ export function StoreApplicationWizard() {
                     ? "جارٍ إرسال الطلب"
                     : submitNetworkFailed
                       ? "إعادة الإرسال"
-                      : "إرسال الطلب"}
+                      : isFixMode
+                        ? "إرسال مرة ثانية"
+                        : "إرسال الطلب"}
                 </Button>
               </div>
             </>

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BellIcon,
   BoxIcon,
+  LockIcon,
   LogoutIcon,
   MenuIcon,
   OverviewIcon,
@@ -24,21 +25,25 @@ const MORE_SHEET_ITEMS = [
     label: "استيراد المنتجات",
     href: "/merchant/import",
     icon: UploadIcon,
+    requiresApproval: true,
   },
   {
     label: "ملف المتجر",
     href: "/merchant/store",
     icon: StoreIcon,
+    requiresApproval: true,
   },
   {
     label: "الإشعارات",
     href: "/merchant/notifications",
     icon: BellIcon,
+    requiresApproval: false,
   },
   {
     label: "إعدادات الحساب",
     href: "/merchant/settings",
     icon: SettingsIcon,
+    requiresApproval: false,
   },
 ] as const;
 
@@ -49,7 +54,11 @@ function isTabActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function MerchantMobileNav() {
+export function MerchantMobileNav({
+  isLocked = false,
+}: {
+  isLocked?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -79,11 +88,17 @@ export function MerchantMobileNav() {
   }, [moreOpen]);
 
   const overviewActive = isTabActive(pathname, "/merchant");
-  const productsActive = isTabActive(pathname, "/merchant/products");
-  const opportunitiesActive = isTabActive(pathname, "/merchant/opportunities");
+  const productsActive =
+    !isLocked && isTabActive(pathname, "/merchant/products");
+  const opportunitiesActive =
+    !isLocked && isTabActive(pathname, "/merchant/opportunities");
   const moreActive =
     moreOpen ||
-    MORE_SHEET_ITEMS.some((item) => isTabActive(pathname, item.href));
+    MORE_SHEET_ITEMS.some(
+      (item) =>
+        !(isLocked && item.requiresApproval) &&
+        isTabActive(pathname, item.href),
+    );
 
   return (
     <>
@@ -110,61 +125,93 @@ export function MerchantMobileNav() {
           </span>
         </Link>
 
-        <Link
-          href="/merchant/products"
-          aria-current={productsActive ? "page" : undefined}
-          className="relative flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-md"
-        >
-          <span className="relative inline-flex">
-            <BoxIcon
-              className={`size-[22px] shrink-0 ${
-                productsActive ? "text-action-primary" : "text-text-secondary"
-              }`}
-            />
-            {merchantShellMock.badges.myProducts > 0 && (
-              <span
-                aria-label={`${merchantShellMock.badges.myProducts} منتجات بحاجة لتأكيد`}
-                className="absolute -end-2 -top-1 size-2 rounded-full bg-action-primary"
-              />
-            )}
-          </span>
-          <span
-            className={`whitespace-nowrap text-center text-label-sm ${
-              productsActive ? "text-text-primary" : "text-text-secondary"
-            }`}
+        {isLocked ? (
+          <div
+            aria-disabled="true"
+            className="relative flex h-[52px] min-w-0 flex-1 cursor-not-allowed flex-col items-center justify-center gap-[3px] rounded-md text-text-disabled"
           >
-            منتجاتي
-          </span>
-        </Link>
+            <span className="relative inline-flex">
+              <BoxIcon className="size-[22px] shrink-0" />
+              <LockIcon className="absolute -end-2 -top-1 size-3.5" />
+            </span>
+            <span className="whitespace-nowrap text-center text-label-sm">
+              منتجاتي
+            </span>
+          </div>
+        ) : (
+          <Link
+            href="/merchant/products"
+            aria-current={productsActive ? "page" : undefined}
+            className="relative flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-md"
+          >
+            <span className="relative inline-flex">
+              <BoxIcon
+                className={`size-[22px] shrink-0 ${
+                  productsActive ? "text-action-primary" : "text-text-secondary"
+                }`}
+              />
+              {merchantShellMock.badges.myProducts > 0 && (
+                <span
+                  aria-label={`${merchantShellMock.badges.myProducts} منتجات بحاجة لتأكيد`}
+                  className="absolute -end-2 -top-1 size-2 rounded-full bg-action-primary"
+                />
+              )}
+            </span>
+            <span
+              className={`whitespace-nowrap text-center text-label-sm ${
+                productsActive ? "text-text-primary" : "text-text-secondary"
+              }`}
+            >
+              منتجاتي
+            </span>
+          </Link>
+        )}
 
-        <Link
-          href="/merchant/opportunities"
-          aria-current={opportunitiesActive ? "page" : undefined}
-          className="relative flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-md"
-        >
-          <span className="relative inline-flex">
-            <ReqIcon
-              className={`size-[22px] shrink-0 ${
+        {isLocked ? (
+          <div
+            aria-disabled="true"
+            className="relative flex h-[52px] min-w-0 flex-1 cursor-not-allowed flex-col items-center justify-center gap-[3px] rounded-md text-text-disabled"
+          >
+            <span className="relative inline-flex">
+              <ReqIcon className="size-[22px] shrink-0" />
+              <LockIcon className="absolute -end-2 -top-1 size-3.5" />
+            </span>
+            <span className="whitespace-nowrap text-center text-label-sm">
+              الفرص
+            </span>
+          </div>
+        ) : (
+          <Link
+            href="/merchant/opportunities"
+            aria-current={opportunitiesActive ? "page" : undefined}
+            className="relative flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-md"
+          >
+            <span className="relative inline-flex">
+              <ReqIcon
+                className={`size-[22px] shrink-0 ${
+                  opportunitiesActive
+                    ? "text-action-primary"
+                    : "text-text-secondary"
+                }`}
+              />
+              {merchantShellMock.badges.opportunities > 0 && (
+                <span
+                  aria-label={`${merchantShellMock.badges.opportunities} فرص توفير`}
+                  className="absolute -end-2 -top-1 size-2 rounded-full bg-action-primary"
+                />
+              )}
+            </span>
+            <span
+              className={`whitespace-nowrap text-center text-label-sm ${
                 opportunitiesActive
-                  ? "text-action-primary"
+                  ? "text-text-primary"
                   : "text-text-secondary"
               }`}
-            />
-            {merchantShellMock.badges.opportunities > 0 && (
-              <span
-                aria-label={`${merchantShellMock.badges.opportunities} فرص توفير`}
-                className="absolute -end-2 -top-1 size-2 rounded-full bg-action-primary"
-              />
-            )}
-          </span>
-          <span
-            className={`whitespace-nowrap text-center text-label-sm ${
-              opportunitiesActive ? "text-text-primary" : "text-text-secondary"
-            }`}
-          >
-            الفرص
-          </span>
-        </Link>
+            >
+              الفرص
+            </span>
+          </Link>
+        )}
 
         <button
           type="button"
@@ -214,7 +261,25 @@ export function MerchantMobileNav() {
             <div className="flex w-full flex-col">
               {MORE_SHEET_ITEMS.map((item) => {
                 const Icon = item.icon;
-                const active = isTabActive(pathname, item.href);
+                const disabled = isLocked && item.requiresApproval;
+                const active = !disabled && isTabActive(pathname, item.href);
+
+                if (disabled) {
+                  return (
+                    <div
+                      key={item.href}
+                      aria-disabled="true"
+                      className="flex h-[52px] w-full cursor-not-allowed items-center gap-3 rounded-sm border-t border-border-subtle px-1 text-text-disabled"
+                    >
+                      <Icon className="size-5 shrink-0" />
+                      <span className="flex-1 text-start text-label-lg">
+                        {item.label}
+                      </span>
+                      <LockIcon className="size-4 shrink-0" />
+                    </div>
+                  );
+                }
+
                 return (
                   <Link
                     key={item.href}

@@ -12,11 +12,12 @@ import { OtpInput } from "@/components/ui/OtpInput";
 import { PasswordField } from "@/components/ui/PasswordField";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TextField } from "@/components/ui/TextField";
-import { ApiError, apiGet, apiPost } from "@/lib/api/client";
+import { ApiError, apiPost } from "@/lib/api/client";
 import type { UserProfile } from "@/lib/api/constants";
 import type { components } from "@/lib/api/schema";
 import { beginWakeTrack } from "@/lib/api/wakeStore";
 import { useMe } from "@/lib/hooks/useMe";
+import { fetchMyStoreOrNull } from "@/lib/merchant/useStoreAccess";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RESEND_COUNTDOWN_SECONDS = 45;
@@ -79,8 +80,8 @@ export function VerifyEmailForm() {
   );
 
   const storeQuery = useQuery({
-    queryKey: ["merchant", "store", "verify-redirect"],
-    queryFn: () => apiGet("/merchant/store"),
+    queryKey: ["merchant", "store"],
+    queryFn: fetchMyStoreOrNull,
     enabled: shouldCheckStore,
     retry: false,
   });
@@ -95,10 +96,14 @@ export function VerifyEmailForm() {
       router.replace("/admin");
       return;
     }
-    if (shouldCheckStore && storeQuery.isSuccess) {
-      router.replace("/merchant");
+    if (shouldCheckStore && storeQuery.data) {
+      router.replace(
+        storeQuery.data.status === "approved"
+          ? "/merchant"
+          : "/merchant/store-application/status",
+      );
     }
-  }, [me, meLoading, router, shouldCheckStore, storeQuery.isSuccess]);
+  }, [me, meLoading, router, shouldCheckStore, storeQuery.data]);
 
   useEffect(() => {
     if (view !== "verify" || countdown <= 0) return;

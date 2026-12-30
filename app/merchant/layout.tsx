@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { MerchantShellWrapper } from "@/components/layout/merchant/MerchantShellWrapper";
 
 export default function MerchantLayout({
@@ -6,5 +6,9 @@ export default function MerchantLayout({
 }: {
   children: ReactNode;
 }) {
-  return <MerchantShellWrapper>{children}</MerchantShellWrapper>;
+  return (
+    <Suspense fallback={null}>
+      <MerchantShellWrapper>{children}</MerchantShellWrapper>
+    </Suspense>
+  );
 }

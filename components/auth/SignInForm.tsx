@@ -14,6 +14,7 @@ import type { UserProfile } from "@/lib/api/constants";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { beginWakeTrack } from "@/lib/api/wakeStore";
 import { useMe } from "@/lib/hooks/useMe";
+import { resolveMerchantDestination } from "@/lib/merchant/useStoreAccess";
 
 const LOGIN_TIMEOUT_MS = 60_000;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -76,20 +77,26 @@ export function SignInForm() {
 
   useEffect(() => {
     if (!me) return;
+    let cancelled = false;
     if (me.platform_role === "MERCHANT") {
       if (!me.email_verified) {
         router.replace("/verify-email");
         return;
       }
-      const target =
-        safeNext && safeNext.startsWith("/merchant") ? safeNext : "/merchant";
-      router.replace(target);
+      void resolveMerchantDestination(queryClient, safeNext).then((target) => {
+        if (!cancelled) {
+          router.replace(target);
+        }
+      });
     } else if (me.platform_role === "ADMIN") {
       const target =
         safeNext && safeNext.startsWith("/admin") ? safeNext : "/admin";
       router.replace(target);
     }
-  }, [me, router, safeNext]);
+    return () => {
+      cancelled = true;
+    };
+  }, [me, queryClient, router, safeNext]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -206,10 +213,7 @@ export function SignInForm() {
       } else if (!loggedUser.email_verified) {
         router.replace("/verify-email");
       } else {
-        const target =
-          safeNext && safeNext.startsWith("/merchant")
-            ? safeNext
-            : "/merchant";
+        const target = await resolveMerchantDestination(queryClient, safeNext);
         router.replace(target);
       }
       router.refresh();

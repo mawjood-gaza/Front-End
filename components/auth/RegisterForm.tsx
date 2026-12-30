@@ -14,6 +14,7 @@ import type { UserProfile } from "@/lib/api/constants";
 import { getApiErrorMessage, getFieldErrors } from "@/lib/api/errors";
 import { beginWakeTrack } from "@/lib/api/wakeStore";
 import { useMe } from "@/lib/hooks/useMe";
+import { resolveMerchantDestination } from "@/lib/merchant/useStoreAccess";
 
 const REGISTER_TIMEOUT_MS = 60_000;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -49,12 +50,24 @@ export function RegisterForm() {
 
   useEffect(() => {
     if (!me) return;
+    let cancelled = false;
     if (me.platform_role === "ADMIN") {
       router.replace("/admin");
     } else if (me.platform_role === "MERCHANT") {
-      router.replace(me.email_verified ? "/merchant" : "/verify-email");
+      if (!me.email_verified) {
+        router.replace("/verify-email");
+        return;
+      }
+      void resolveMerchantDestination(queryClient).then((target) => {
+        if (!cancelled) {
+          router.replace(target);
+        }
+      });
     }
-  }, [me, router]);
+    return () => {
+      cancelled = true;
+    };
+  }, [me, queryClient, router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
