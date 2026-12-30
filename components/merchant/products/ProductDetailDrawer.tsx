@@ -12,6 +12,7 @@ import { OfferPriceInlineEditor } from "@/components/merchant/products/OfferPric
 import { Drawer } from "@/components/ui/Drawer";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { SpecLine } from "@/components/ui/SpecLine";
 import { Spinner } from "@/components/ui/Spinner";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatArabicAgo } from "@/lib/format/date";
@@ -169,12 +170,10 @@ export function ProductDetailDrawer({
                 {offer.name}
               </h3>
               {offer.specLine && (
-                <p
-                  dir="auto"
+                <SpecLine
+                  text={offer.specLine}
                   className="w-full text-body-sm text-text-secondary"
-                >
-                  {offer.specLine}
-                </p>
+                />
               )}
               <div className="mt-0.5 flex flex-wrap items-center gap-2">
                 <StatusBadge variant={statusVariant} />
@@ -328,12 +327,11 @@ export function ProductDetailDrawer({
                     <dt className="text-body-sm text-text-secondary">
                       {spec.label}
                     </dt>
-                    <dd
-                      dir={spec.isLtr ? "ltr" : "auto"}
+                    <SpecLine
+                      as="dd"
+                      text={spec.value}
                       className="text-body text-text-primary"
-                    >
-                      {spec.value}
-                    </dd>
+                    />
                   </div>
                 ))}
               </dl>

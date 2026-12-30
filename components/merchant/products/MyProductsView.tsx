@@ -25,6 +25,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { SpecLine } from "@/components/ui/SpecLine";
 import { Spinner } from "@/components/ui/Spinner";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import {
@@ -788,12 +789,10 @@ export function MyProductsView() {
                                   {item.name}
                                 </button>
                                 {item.specLine && (
-                                  <p
-                                    dir="auto"
+                                  <SpecLine
+                                    text={item.specLine}
                                     className="truncate text-body-sm text-text-secondary"
-                                  >
-                                    {item.specLine}
-                                  </p>
+                                  />
                                 )}
                               </div>
                             </div>
@@ -1026,12 +1025,10 @@ export function MyProductsView() {
                             {item.name}
                           </button>
                           {item.specLine && (
-                            <p
-                              dir="auto"
+                            <SpecLine
+                              text={item.specLine}
                               className="text-body-sm text-text-secondary"
-                            >
-                              {item.specLine}
-                            </p>
+                            />
                           )}
                           {item.categoryName && (
                             <p className="text-body-sm text-text-secondary">

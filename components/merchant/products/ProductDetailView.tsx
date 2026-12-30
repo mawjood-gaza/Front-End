@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { SpecLine } from "@/components/ui/SpecLine";
 import { Spinner } from "@/components/ui/Spinner";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/Toast";
@@ -367,10 +368,10 @@ export function ProductDetailView({ offerId }: { offerId: string }) {
                 <h1 dir="auto" className="text-h2 text-text-primary">
                   {offer.name}
                 </h1>
-                <p className="text-body-sm text-text-secondary">
-                  {offer.priceNis} شيكل
-                  {offer.specLine ? `، ${offer.specLine}` : ""}
-                </p>
+                <SpecLine
+                  text={`${offer.priceNis} شيكل${offer.specLine ? `، ${offer.specLine}` : ""}`}
+                  className="text-body-sm text-text-secondary"
+                />
               </div>
             </div>
 
@@ -498,9 +499,10 @@ export function ProductDetailView({ offerId }: { offerId: string }) {
               <StatusBadge variant={statusVariant} />
             </div>
             {subMeta && (
-              <p dir="auto" className="text-body-sm text-text-secondary">
-                {subMeta}
-              </p>
+              <SpecLine
+                text={subMeta}
+                className="text-body-sm text-text-secondary"
+              />
             )}
           </div>
         </div>

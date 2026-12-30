@@ -13,6 +13,7 @@ import { OfferPriceInlineEditor } from "@/components/merchant/products/OfferPric
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { SpecLine } from "@/components/ui/SpecLine";
 import { Spinner } from "@/components/ui/Spinner";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatArabicAgo } from "@/lib/format/date";
@@ -211,12 +212,10 @@ export function NeedsConfirmationCard({
                       {item.name}
                     </p>
                     {item.specLine && (
-                      <p
-                        dir="auto"
+                      <SpecLine
+                        text={item.specLine}
                         className="truncate text-body-sm text-text-secondary"
-                      >
-                        {item.specLine}
-                      </p>
+                      />
                     )}
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge variant={statusVariant} />

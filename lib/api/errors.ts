@@ -17,6 +17,7 @@ export const API_ERROR_MESSAGES: Record<string, string> = {
   REAUTH_REQUIRED: "أدخل كلمة السر الحالية لتأكيد تغيير الإيميل.",
   INVALID_WORKING_HOURS: "تأكد من ساعات العمل بحيث يكون وقت الإغلاق بعد وقت الفتح.",
   STORE_ALREADY_EXISTS: "طلبك واصل من أول مرة.",
+  DUPLICATE_OFFER: "هالمنتج موجود بقائمتك من قبل.",
 };
 
 export function getApiErrorMessage(

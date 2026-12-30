@@ -10,6 +10,7 @@ import { ProductThumb } from "@/components/merchant/overview/ProductThumb";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { SpecLine } from "@/components/ui/SpecLine";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import {
   formatArabicDeadline,
@@ -120,12 +121,10 @@ export function OpportunitiesBlock({
                       {opp.productName}
                     </h3>
                     {opp.specLine && (
-                      <p
-                        dir="ltr"
+                      <SpecLine
+                        text={opp.specLine}
                         className="w-full text-start text-body-sm text-text-secondary"
-                      >
-                        {opp.specLine}
-                      </p>
+                      />
                     )}
                   </div>
                   <ProductThumb
