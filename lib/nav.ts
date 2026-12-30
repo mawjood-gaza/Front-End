@@ -67,6 +67,21 @@ export const merchantAllRoutes: NavItem<MerchantBadgeKey>[] = [
     icon: "box",
   },
   {
+    label: "تعديل بده موافقة",
+    href: "/merchant/store/changes/new",
+    icon: "store",
+  },
+  {
+    label: "تعديل بده موافقة",
+    href: "/merchant/store/changes",
+    icon: "store",
+  },
+  {
+    label: "إغلاق استثنائي",
+    href: "/merchant/store/closures/new",
+    icon: "store",
+  },
+  {
     label: "معلومات المتجر",
     href: "/merchant/store-application",
     icon: "store",

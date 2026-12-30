@@ -63,6 +63,7 @@ const VALID_MOCK_MODES: readonly OverviewMockMode[] = [
 export function parseOverviewMockMode(raw: string | null): OverviewMockMode | null {
   if (process.env.NODE_ENV === "production") return null;
   if (!raw) return null;
+  if (raw === "closed") return "1";
   return (VALID_MOCK_MODES as readonly string[]).includes(raw)
     ? (raw as OverviewMockMode)
     : null;

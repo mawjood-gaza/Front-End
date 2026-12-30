@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useMemo } from "react";
 import { BoxIcon, WifiOffIcon } from "@/components/icons/MawjoodIcons";
 import { NeedsConfirmationCard } from "@/components/merchant/overview/NeedsConfirmationCard";
 import { OpportunitiesBlock } from "@/components/merchant/overview/OpportunitiesBlock";
 import { RecentProductsCard } from "@/components/merchant/overview/RecentProductsCard";
 import { RecentUpdatesCard } from "@/components/merchant/overview/RecentUpdatesCard";
+import { ActiveClosureBanner } from "@/components/merchant/store/ActiveClosureBanner";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -14,8 +17,13 @@ import {
   formatOpportunitiesPhrase,
   formatProductsNeedConfirmText,
 } from "@/lib/format/date";
+import {
+  getDevMockStoreProfile,
+  parseStoreMockFlags,
+} from "@/lib/merchant/storeProfileMock";
 import { useMerchantOverview } from "@/lib/merchant/useMerchantOverview";
 import { useStoreAccess } from "@/lib/merchant/useStoreAccess";
+import { pickActiveOrUpcomingClosure } from "@/lib/merchant/useStoreProfile";
 
 function buildSummarySubtitle({
   isNewStore,
@@ -48,11 +56,19 @@ function buildSummarySubtitle({
 }
 
 export function MerchantOverview() {
+  const searchParams = useSearchParams();
+  const storeMockFlags = parseStoreMockFlags(searchParams);
   const { store } = useStoreAccess();
   const toast = useToast();
   const overview = useMerchantOverview();
 
   const resolvedStoreName = overview.storeName || store?.name || "متجرك";
+  const activeClosure = useMemo(() => {
+    if (storeMockFlags.isMocked && storeMockFlags.scenario === "closed") {
+      return getDevMockStoreProfile("closed").activeOrUpcomingClosure;
+    }
+    return pickActiveOrUpcomingClosure(store?.exceptional_closures);
+  }, [store?.exceptional_closures, storeMockFlags.isMocked, storeMockFlags.scenario]);
 
   async function handleSavePrice(offerId: string, priceNis: number) {
     try {
@@ -120,6 +136,11 @@ export function MerchantOverview() {
           </Link>
         </div>
       </div>
+
+      <ActiveClosureBanner
+        closure={activeClosure}
+        manageHref={`/merchant/store${storeMockFlags.querySuffix}`}
+      />
 
       {/* Full Network/Offline Error (oNet) */}
       {overview.isFullOfflineError ? (
