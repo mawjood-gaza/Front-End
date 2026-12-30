@@ -81,15 +81,18 @@ export function ProductDetailView({ offerId }: { offerId: string }) {
   const activeTab = parseDetailTab(searchParams.get("tab"));
 
   // Preserve list query params when navigating back
-  const backToListHref = useMemo(() => {
+  const listQueryString = useMemo(() => {
     const next = new URLSearchParams(searchParams.toString());
     const tabParam = next.get("tab");
     if (tabParam === "price" || tabParam === "availability") {
       next.delete("tab");
     }
-    const qs = next.toString();
-    return qs ? `/merchant/products?${qs}` : "/merchant/products";
+    return next.toString();
   }, [searchParams]);
+
+  const backToListHref = listQueryString
+    ? `/merchant/products?${listQueryString}`
+    : "/merchant/products";
 
   const setTab = useCallback(
     (nextTab: DetailTab) => {
@@ -508,7 +511,7 @@ export function ProductDetailView({ offerId }: { offerId: string }) {
         </div>
 
         <Link
-          href={`/merchant/products/${offer.id}/edit`}
+          href={`/merchant/products/${offer.id}/edit${listQueryString ? `?${listQueryString}` : ""}`}
           className="inline-flex h-11 w-full shrink-0 items-center justify-center rounded-md border border-border-strong bg-transparent px-4 text-button text-text-primary transition-colors hover:bg-surface-elevated sm:w-auto"
         >
           تعديل المنتج

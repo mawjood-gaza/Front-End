@@ -1296,7 +1296,7 @@ export function MyProductsView() {
           </button>
 
           <Link
-            href={`/merchant/products/${menuState.offer.id}/edit`}
+            href={`/merchant/products/${menuState.offer.id}/edit${listQueryString ? `?${listQueryString}` : ""}`}
             role="menuitem"
             onClick={() => setMenuState(null)}
             className="flex h-10 w-full items-center gap-2.5 rounded-sm px-3 text-body text-text-primary transition-colors hover:bg-background-secondary"

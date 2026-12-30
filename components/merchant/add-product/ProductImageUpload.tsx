@@ -18,6 +18,9 @@ export function ProductImageUpload({
   uploadingFileName,
   error,
   fieldError,
+  label = "صورة المنتج",
+  dropzoneTitle = "اسحب صورة المنتج أو اختارها",
+  dropzoneHint = "صورة واضحة بصيغة JPG أو PNG",
   onSelectFile,
   onRemove,
 }: {
@@ -28,6 +31,9 @@ export function ProductImageUpload({
   uploadingFileName: string;
   error: string;
   fieldError?: string;
+  label?: string;
+  dropzoneTitle?: string;
+  dropzoneHint?: string;
   onSelectFile: (file: File) => void;
   onRemove: () => void;
 }) {
@@ -37,7 +43,7 @@ export function ProductImageUpload({
   return (
     <div className="flex flex-col gap-2.5">
       <span className="text-start text-label text-text-primary">
-        صورة المنتج
+        {label}
       </span>
 
       <input
@@ -129,12 +135,8 @@ export function ProductImageUpload({
           <span className="flex size-11 items-center justify-center rounded-md bg-surface-elevated text-text-primary">
             <UploadIcon className="size-5" />
           </span>
-          <p className="text-label text-text-primary">
-            اسحب صورة المنتج أو اختارها
-          </p>
-          <p className="text-body-sm text-text-secondary">
-            صورة واضحة بصيغة JPG أو PNG
-          </p>
+          <p className="text-label text-text-primary">{dropzoneTitle}</p>
+          <p className="text-body-sm text-text-secondary">{dropzoneHint}</p>
         </div>
       )}
     </div>

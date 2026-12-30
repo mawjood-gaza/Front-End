@@ -38,6 +38,7 @@ type ProductDetailDrawerProps = {
   isConfirming: boolean;
   isJustConfirmed: boolean;
   listQueryString?: string;
+  hideEditAction?: boolean;
   onSavePrice: (offerId: string, priceNis: number) => Promise<void>;
   onConfirmAvailability: (
     offerId: string,
@@ -60,6 +61,7 @@ export function ProductDetailDrawer({
   isConfirming,
   isJustConfirmed,
   listQueryString,
+  hideEditAction = false,
   onSavePrice,
   onConfirmAvailability,
 }: ProductDetailDrawerProps) {
@@ -134,12 +136,14 @@ export function ProductDetailDrawer({
             >
               عرض كل التفاصيل
             </Link>
-            <Link
-              href={`/merchant/products/${offer.id}/edit`}
-              className="inline-flex h-12 min-w-0 flex-1 items-center justify-center rounded-md border border-border-strong bg-transparent px-3 text-button text-text-primary transition-colors hover:bg-surface-elevated"
-            >
-              تعديل المنتج
-            </Link>
+            {!hideEditAction && (
+              <Link
+                href={`/merchant/products/${offer.id}/edit${listQueryString ? `?${listQueryString}` : ""}`}
+                className="inline-flex h-12 min-w-0 flex-1 items-center justify-center rounded-md border border-border-strong bg-transparent px-3 text-button text-text-primary transition-colors hover:bg-surface-elevated"
+              >
+                تعديل المنتج
+              </Link>
+            )}
           </div>
         ) : undefined
       }

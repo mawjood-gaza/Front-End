@@ -493,7 +493,20 @@ function uploadProductFileWithProgress(
   });
 }
 
-export function useProductImageUpload(isMocked: boolean) {
+export function useProductImageUpload(
+  isMocked: boolean,
+  options?: {
+    purpose?: "CUSTOM_ITEM_IMAGE" | "OFFER_IMAGE";
+    mockFailUpload?: boolean;
+    uploadFailedMessage?: string;
+  },
+) {
+  const purpose = options?.purpose ?? "CUSTOM_ITEM_IMAGE";
+  const mockFailUpload = Boolean(options?.mockFailUpload);
+  const uploadFailedMessage =
+    options?.uploadFailedMessage ??
+    "تعذر رفع الصورة. افحص الإنترنت وجرّب مرة ثانية.";
+
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploadingFileName, setUploadingFileName] = useState("");
@@ -531,6 +544,10 @@ export function useProductImageUpload(isMocked: boolean) {
     try {
       if (isMocked) {
         await new Promise((resolve) => window.setTimeout(resolve, 250));
+        if (mockFailUpload) {
+          setUploadError(uploadFailedMessage);
+          return null;
+        }
         setProgress(65);
         await new Promise((resolve) => window.setTimeout(resolve, 200));
         setProgress(100);
@@ -540,7 +557,7 @@ export function useProductImageUpload(isMocked: boolean) {
 
       const signed = await apiPost<SignedUploadDto>(
         "/media/sign-upload",
-        { purpose: "CUSTOM_ITEM_IMAGE" } satisfies components["schemas"]["SignUploadDto"],
+        { purpose } satisfies components["schemas"]["SignUploadDto"],
         {
           headers: {
             "Idempotency-Key": createClientIdempotencyKey(),
@@ -563,7 +580,7 @@ export function useProductImageUpload(isMocked: boolean) {
       if (err instanceof ApiError && /[\u0600-\u06FF]/.test(err.message)) {
         setUploadError(err.message);
       } else {
-        setUploadError("تعذر رفع الصورة. افحص الإنترنت وجرّب مرة ثانية.");
+        setUploadError(uploadFailedMessage);
       }
       return null;
     } finally {

@@ -59,6 +59,13 @@ export type MerchantOfferItem = {
   lastConfirmedAt: string;
   updatedAt: string;
   createdAt?: string;
+  catalogProductId?: string | null;
+  isCustom?: boolean;
+  customNameAr?: string | null;
+  customBrand?: string | null;
+  customAttributes?: Record<string, string> | null;
+  expiryDate?: string | null;
+  supportsExpiry?: boolean;
   visible?: boolean;
   hiddenByAdmin?: boolean;
   hiddenReason?: string | null;
@@ -184,6 +191,25 @@ export function mapOfferDto(dto: OfferResponseDto): MerchantOfferItem {
     asNonEmptyString(dto.custom_name_en) ??
     "منتج بدون اسم";
 
+  const customAttrsRaw = dto.custom_attributes as unknown as Record<
+    string,
+    unknown
+  > | null;
+  let customAttributes: Record<string, string> | null = null;
+  if (customAttrsRaw && typeof customAttrsRaw === "object") {
+    const cleaned: Record<string, string> = {};
+    for (const [key, val] of Object.entries(customAttrsRaw)) {
+      if (typeof val === "string" && val.trim()) {
+        cleaned[key] = val.trim();
+      } else if (typeof val === "number" || typeof val === "boolean") {
+        cleaned[key] = String(val);
+      }
+    }
+    if (Object.keys(cleaned).length > 0) {
+      customAttributes = cleaned;
+    }
+  }
+
   return {
     id: dto.id,
     name,
@@ -198,6 +224,12 @@ export function mapOfferDto(dto: OfferResponseDto): MerchantOfferItem {
     lastConfirmedAt: dto.last_confirmed_at,
     updatedAt: dto.updated_at,
     createdAt: dto.created_at,
+    catalogProductId: asNonEmptyString(dto.catalog_product_id),
+    isCustom: Boolean(dto.is_custom),
+    customNameAr: asNonEmptyString(dto.custom_name_ar),
+    customBrand: asNonEmptyString(dto.custom_brand),
+    customAttributes,
+    expiryDate: asNonEmptyString(dto.expiry_date),
     visible: dto.visible,
     hiddenByAdmin: dto.hidden_by_admin,
     hiddenReason: asNonEmptyString(dto.hidden_reason),

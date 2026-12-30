@@ -5,6 +5,12 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { DownIcon } from "@/components/icons/MawjoodIcons";
 import {
+  ExpiryMonthYearField,
+  buildIsoExpiryDate,
+  getCurrentGazaYearMonth,
+  isExpiryBeforeCurrentMonth,
+} from "@/components/merchant/add-product/ExpiryMonthYearField";
+import {
   PriceAvailabilityStep,
   type PriceAvailabilityValue,
 } from "@/components/merchant/add-product/PriceAvailabilityStep";
@@ -37,61 +43,6 @@ import {
   useProductImageUpload,
 } from "@/lib/merchant/useAddProduct";
 import { useStoreAccess } from "@/lib/merchant/useStoreAccess";
-
-const MONTH_OPTIONS = [
-  { value: "01", label: "01" },
-  { value: "02", label: "02" },
-  { value: "03", label: "03" },
-  { value: "04", label: "04" },
-  { value: "05", label: "05" },
-  { value: "06", label: "06" },
-  { value: "07", label: "07" },
-  { value: "08", label: "08" },
-  { value: "09", label: "09" },
-  { value: "10", label: "10" },
-  { value: "11", label: "11" },
-  { value: "12", label: "12" },
-];
-
-function getCurrentGazaYearMonth(): { year: number; month: number } {
-  try {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Gaza",
-      year: "numeric",
-      month: "numeric",
-    }).formatToParts(new Date());
-    const yearPart = Number(parts.find((p) => p.type === "year")?.value);
-    const monthPart = Number(parts.find((p) => p.type === "month")?.value);
-    if (Number.isFinite(yearPart) && Number.isFinite(monthPart)) {
-      return { year: yearPart, month: monthPart };
-    }
-  } catch {
-    // Fallback below
-  }
-  const now = new Date();
-  return { year: now.getFullYear(), month: now.getMonth() + 1 };
-}
-
-function isExpiryBeforeCurrentMonth(
-  monthStr: string,
-  yearStr: string,
-  current: { year: number; month: number },
-): boolean {
-  if (!monthStr || !yearStr) return false;
-  const month = Number(monthStr);
-  const year = Number(yearStr);
-  if (!Number.isFinite(month) || !Number.isFinite(year)) return false;
-  return year < current.year || (year === current.year && month < current.month);
-}
-
-function buildIsoExpiryDate(month: string, year: string): string | undefined {
-  if (!month || !year) return undefined;
-  const m = Number(month);
-  const y = Number(year);
-  if (!Number.isFinite(m) || !Number.isFinite(y)) return undefined;
-  const lastDay = new Date(y, m, 0).getDate();
-  return `${year}-${month}-${String(lastDay).padStart(2, "0")}`;
-}
 
 export function CustomProductFlow() {
   const searchParams = useSearchParams();
@@ -145,24 +96,6 @@ export function CustomProductFlow() {
   );
 
   const gazaNow = useMemo(() => getCurrentGazaYearMonth(), []);
-  const yearOptions = useMemo(
-    () =>
-      Array.from({ length: 8 }, (_, idx) => {
-        const yr = String(gazaNow.year + idx);
-        return { value: yr, label: yr };
-      }),
-    [gazaNow.year],
-  );
-  const monthOptions = useMemo(() => {
-    const selectedYear = Number(expiryYear);
-    return MONTH_OPTIONS.map((opt) => ({
-      ...opt,
-      disabled:
-        Boolean(expiryYear) &&
-        selectedYear === gazaNow.year &&
-        Number(opt.value) < gazaNow.month,
-    }));
-  }, [expiryYear, gazaNow.year, gazaNow.month]);
 
   // Similar catalog items lookup when entering with ?name=
   const similarityQuery = useCatalogSearch({
@@ -678,75 +611,20 @@ export function CustomProductFlow() {
               })}
 
               {attributeConfig.supportsExpiry && (
-                <div className="flex flex-col gap-2 sm:col-span-2">
-                  <span className="text-start text-label text-text-primary">
-                    تاريخ الانتهاء (اختياري)
-                  </span>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Select
-                      aria-label="شهر الانتهاء"
-                      placeholder="الشهر"
-                      value={expiryMonth}
-                      options={monthOptions}
-                      onChange={(e) => {
-                        const nextMonth = e.target.value;
-                        setExpiryMonth(nextMonth);
-                        setFieldErrors((prev) => ({
-                          ...prev,
-                          expiry_date: isExpiryBeforeCurrentMonth(
-                            nextMonth,
-                            expiryYear,
-                            gazaNow,
-                          )
-                            ? "التاريخ لازم يكون بالمستقبل"
-                            : "",
-                        }));
-                      }}
-                    />
-                    <Select
-                      aria-label="سنة الانتهاء"
-                      placeholder="السنة"
-                      value={expiryYear}
-                      options={yearOptions}
-                      onChange={(e) => {
-                        const nextYear = e.target.value;
-                        setExpiryYear(nextYear);
-                        setFieldErrors((prev) => ({
-                          ...prev,
-                          expiry_date: isExpiryBeforeCurrentMonth(
-                            expiryMonth,
-                            nextYear,
-                            gazaNow,
-                          )
-                            ? "التاريخ لازم يكون بالمستقبل"
-                            : "",
-                        }));
-                      }}
-                    />
-                  </div>
-                  {(() => {
-                    const livePastExpiry = isExpiryBeforeCurrentMonth(
-                      expiryMonth,
-                      expiryYear,
-                      gazaNow,
-                    )
-                      ? "التاريخ لازم يكون بالمستقبل"
-                      : "";
-                    const resolvedExpiryErr =
-                      fieldErrors.expiry_date || livePastExpiry;
-                    return (
-                      <p
-                        className={`text-start text-body-sm ${
-                          resolvedExpiryErr
-                            ? "text-status-unavailable"
-                            : "text-text-secondary"
-                        }`}
-                      >
-                        {resolvedExpiryErr || "بيساعد الزبون، ومش شرط للنشر"}
-                      </p>
-                    );
-                  })()}
-                </div>
+                <ExpiryMonthYearField
+                  month={expiryMonth}
+                  year={expiryYear}
+                  error={fieldErrors.expiry_date}
+                  containerClassName="sm:col-span-2"
+                  onChange={({ month, year, error }) => {
+                    setExpiryMonth(month);
+                    setExpiryYear(year);
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      expiry_date: error,
+                    }));
+                  }}
+                />
               )}
             </div>
           )}
