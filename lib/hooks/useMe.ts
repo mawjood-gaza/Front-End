@@ -27,9 +27,10 @@ async function fetchMe(): Promise<UserProfile | null> {
   return json.user ?? null;
 }
 
-export function useMe() {
+export function useMe(enabled = true) {
   return useQuery({
     queryKey: ["auth", "me"],
+    enabled,
     queryFn: fetchMe,
     staleTime: 5 * 60 * 1000,
   });

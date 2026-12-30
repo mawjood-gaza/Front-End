@@ -14,7 +14,8 @@ import {
 } from "@/components/icons/MawjoodIcons";
 import { logoutAndRedirect } from "@/lib/api/logout";
 import { useOverlayDialog } from "@/lib/hooks/useOverlayDialog";
-import { merchantShellMock, type MerchantBadgeKey } from "@/lib/mock/shell";
+import { useMerchantShellCounts } from "@/lib/merchant/useMerchantOverview";
+import type { MerchantBadgeKey } from "@/lib/mock/shell";
 import {
   merchantBottomNav,
   merchantPrimaryNav,
@@ -146,6 +147,14 @@ function MerchantSidebarContent({
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const counts = useMerchantShellCounts(!isLocked);
+
+  const badgeMap: Partial<Record<MerchantBadgeKey, number>> = counts
+    ? {
+        myProducts: counts.needsConfirmation,
+        opportunities: counts.newOpportunities,
+      }
+    : {};
 
   return (
     <>
@@ -201,7 +210,7 @@ function MerchantSidebarContent({
               locked={itemLocked}
               badge={
                 !itemLocked && item.badgeKey
-                  ? merchantShellMock.badges[item.badgeKey]
+                  ? badgeMap[item.badgeKey]
                   : undefined
               }
               onNavigate={onNavigate}

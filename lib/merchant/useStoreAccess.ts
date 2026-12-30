@@ -29,12 +29,18 @@ const VALID_MOCK_STATES: readonly StoreAccessState[] = [
   "suspended",
 ];
 
-function parseDevMockState(raw: string | null): StoreAccessState | null {
+function parseDevMockState(
+  raw: string | null,
+  hasOverviewMock: boolean,
+): StoreAccessState | null {
   if (process.env.NODE_ENV === "production") return null;
-  if (!raw) return null;
-  return (VALID_MOCK_STATES as readonly string[]).includes(raw)
-    ? (raw as StoreAccessState)
-    : null;
+  if (raw && (VALID_MOCK_STATES as readonly string[]).includes(raw)) {
+    return raw as StoreAccessState;
+  }
+  if (hasOverviewMock) {
+    return "approved";
+  }
+  return null;
 }
 
 export function mapStoreStatusToAccessState(
@@ -160,9 +166,10 @@ export async function resolveMerchantDestination(
 export function useStoreAccess(): StoreAccessResult {
   const searchParams = useSearchParams();
   const mockParam = searchParams.get("mockState");
-  const mockState = parseDevMockState(mockParam);
+  const hasOverviewMock = searchParams.has("mock");
+  const mockState = parseDevMockState(mockParam, hasOverviewMock);
 
-  const { data: me, isLoading: meLoading } = useMe();
+  const { data: me, isLoading: meLoading } = useMe(!mockState);
   const canQueryStore =
     !mockState &&
     Boolean(me && me.platform_role === "MERCHANT" && me.email_verified);

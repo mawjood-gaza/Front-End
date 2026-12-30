@@ -1113,6 +1113,62 @@ export function EyeOffIcon(props: IconProps) {
   );
 }
 
+export function ImageIcon(props: IconProps) {
+  return (
+    <svg
+      width={20}
+      height={20}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <rect
+        x={2.5}
+        y={2.5}
+        width={15}
+        height={15}
+        rx={2}
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle
+        cx={7.5}
+        cy={7.5}
+        r={1.5}
+        stroke="currentColor"
+        strokeWidth={1.65}
+      />
+      <path
+        d="M17.5 12.5L14.2 9.2C13.6 8.6 12.6 8.6 12 9.2L4.2 17"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function MoreHorizontalIcon(props: IconProps) {
+  return (
+    <svg
+      width={20}
+      height={20}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <circle cx={4.5} cy={10} r={1.4} fill="currentColor" />
+      <circle cx={10} cy={10} r={1.4} fill="currentColor" />
+      <circle cx={15.5} cy={10} r={1.4} fill="currentColor" />
+    </svg>
+  );
+}
+
 const iconRegistry: Record<IconName, (props: IconProps) => React.ReactNode> = {
   overview: (props) => <OverviewIcon {...props} />,
   box: (props) => <BoxIcon {...props} />,

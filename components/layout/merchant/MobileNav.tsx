@@ -18,7 +18,7 @@ import {
 } from "@/components/icons/MawjoodIcons";
 import { logoutAndRedirect } from "@/lib/api/logout";
 import { useOverlayDialog } from "@/lib/hooks/useOverlayDialog";
-import { merchantShellMock } from "@/lib/mock/shell";
+import { useMerchantShellCounts } from "@/lib/merchant/useMerchantOverview";
 
 const MORE_SHEET_ITEMS = [
   {
@@ -62,6 +62,9 @@ export function MerchantMobileNav({
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const counts = useMerchantShellCounts(!isLocked);
+  const myProductsCount = counts?.needsConfirmation ?? 0;
+  const opportunitiesCount = counts?.newOpportunities ?? 0;
   const [moreOpen, setMoreOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
 
@@ -150,9 +153,9 @@ export function MerchantMobileNav({
                   productsActive ? "text-action-primary" : "text-text-secondary"
                 }`}
               />
-              {merchantShellMock.badges.myProducts > 0 && (
+              {myProductsCount > 0 && (
                 <span
-                  aria-label={`${merchantShellMock.badges.myProducts} منتجات بحاجة لتأكيد`}
+                  aria-label={`${myProductsCount} منتجات بحاجة لتأكيد`}
                   className="absolute -end-2 -top-1 size-2 rounded-full bg-action-primary"
                 />
               )}
@@ -194,9 +197,9 @@ export function MerchantMobileNav({
                     : "text-text-secondary"
                 }`}
               />
-              {merchantShellMock.badges.opportunities > 0 && (
+              {opportunitiesCount > 0 && (
                 <span
-                  aria-label={`${merchantShellMock.badges.opportunities} فرص توفير`}
+                  aria-label={`${opportunitiesCount} فرص توفير`}
                   className="absolute -end-2 -top-1 size-2 rounded-full bg-action-primary"
                 />
               )}

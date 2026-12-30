@@ -127,7 +127,7 @@ export function MerchantShellWrapper({ children }: { children: ReactNode }) {
   if (isApplicationFlow) {
     return (
       <div className="flex min-h-screen w-full flex-col overflow-x-clip bg-background-primary text-text-primary">
-        <ServerWakeBanner />
+        {!isMocked && <ServerWakeBanner />}
         {children}
         <Toaster />
       </div>
@@ -148,7 +148,7 @@ export function MerchantShellWrapper({ children }: { children: ReactNode }) {
       <MerchantSidebar isLocked={isLockedState} />
       <div className="flex min-w-0 flex-1 flex-col">
         <MerchantHeader isLocked={isLockedState} />
-        <ServerWakeBanner />
+        {!isMocked && <ServerWakeBanner />}
         <main className="min-w-0 flex-1 p-4 pb-24 md:p-6">
           {!isSettingsRoute && (isLoading || (!isMocked && state === "no_store")) ? (
             <div className="flex flex-col gap-4">
