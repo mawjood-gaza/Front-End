@@ -53,11 +53,8 @@ export function MajorChangeDiffRowCard({
 
       {/* Current value + caption */}
       <div className="flex min-w-0 flex-1 flex-col gap-1 text-start">
-        <span
-          dir={row.isLtr ? "ltr" : undefined}
-          className="text-start text-label-lg text-text-primary"
-        >
-          {row.oldValue}
+        <span className="text-start text-label-lg text-text-primary">
+          {row.isLtr ? <bdi dir="ltr">{row.oldValue}</bdi> : row.oldValue}
         </span>
         <span className="text-body-sm text-text-secondary">{oldCaption}</span>
       </div>
@@ -72,11 +69,8 @@ export function MajorChangeDiffRowCard({
 
       {/* New value + caption */}
       <div className="flex min-w-0 flex-1 flex-col gap-1 text-start">
-        <span
-          dir={row.isLtr ? "ltr" : undefined}
-          className="text-start text-label-lg text-text-primary"
-        >
-          {row.newValue}
+        <span className="text-start text-label-lg text-text-primary">
+          {row.isLtr ? <bdi dir="ltr">{row.newValue}</bdi> : row.newValue}
         </span>
         <span className="text-body-sm text-text-secondary">{newCaption}</span>
       </div>
