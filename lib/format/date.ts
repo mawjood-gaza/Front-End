@@ -213,3 +213,69 @@ export function formatRequesterCountText(count: number): string {
   if (count >= 3 && count <= 10) return `${count} أشخاص طلبوا المنتج`;
   return `${count} شخص طلبوا المنتج`;
 }
+
+export function formatOfferDecisionTime(iso: unknown): string {
+  if (typeof iso !== "string" || !iso.trim()) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const now = new Date();
+  if (getGazaDateKey(date) === getGazaDateKey(now)) {
+    return `اليوم، ${formatGazaTime(date)}`;
+  }
+
+  return formatArabicDateTime(iso);
+}
+
+export function formatSelectedProductsText(count: number): string {
+  if (count === 1) return "منتج واحد محدد";
+  if (count === 2) return "منتجين محددين";
+  if (count >= 3 && count <= 10) return `${count} منتجات محددة`;
+  return `${count} منتج محدد`;
+}
+
+export function formatBulkConfirmTitle(count: number): string {
+  if (count === 1) return "تأكيد توفر منتج واحد؟";
+  if (count === 2) return "تأكيد توفر منتجين؟";
+  if (count >= 3 && count <= 10) return `تأكيد توفر ${count} منتجات؟`;
+  return `تأكيد توفر ${count} منتج؟`;
+}
+
+export function formatBulkRunningTitle(count: number): string {
+  if (count === 1) return "جارٍ تأكيد منتج واحد";
+  if (count === 2) return "جارٍ تأكيد منتجين";
+  if (count >= 3 && count <= 10) return `جارٍ تأكيد ${count} منتجات`;
+  return `جارٍ تأكيد ${count} منتج`;
+}
+
+export function formatBulkConfirmedToast(count: number): string {
+  if (count === 1) return "تأكد توفر منتج واحد";
+  if (count === 2) return "تأكد توفر منتجين";
+  if (count >= 3 && count <= 10) return `تأكد توفر ${count} منتجات`;
+  return `تأكد توفر ${count} منتج`;
+}
+
+function formatArabicCountItem(count: number, one: string, two: string, few: string, many: string): string {
+  if (count === 1) return one;
+  if (count === 2) return two;
+  if (count >= 3 && count <= 10) return `${count} ${few}`;
+  return `${count} ${many}`;
+}
+
+export function formatBulkPartialTitle(
+  succeededCount: number,
+  failedCount: number,
+): string {
+  const succeededPart =
+    succeededCount === 0
+      ? "ما تأكّد ولا منتج"
+      : `تأكد ${formatArabicCountItem(succeededCount, "منتج واحد", "منتجين", "منتجات", "منتج")}`;
+  const failedPart =
+    failedCount === 1
+      ? "وواحد ما زبط"
+      : failedCount === 2
+        ? "واثنين ما زبطوا"
+        : `و${formatArabicCountItem(failedCount, "واحد", "اثنين", "منتجات", "منتج")} ما زبطوا`;
+
+  return `${succeededPart}، ${failedPart}`;
+}

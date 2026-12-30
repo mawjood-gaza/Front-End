@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   BoxIcon,
@@ -15,6 +16,7 @@ import {
   XIcon,
 } from "@/components/icons/MawjoodIcons";
 import { ProductThumb } from "@/components/merchant/overview/ProductThumb";
+import { BulkConfirmDialog } from "@/components/merchant/products/BulkConfirmDialog";
 import { OfferPriceInlineEditor } from "@/components/merchant/products/OfferPriceInlineEditor";
 import { ProductDetailDrawer } from "@/components/merchant/products/ProductDetailDrawer";
 import { Button } from "@/components/ui/Button";
@@ -34,7 +36,11 @@ import {
   TRow,
 } from "@/components/ui/Table";
 import { useToast } from "@/components/ui/Toast";
-import { formatArabicAgo } from "@/lib/format/date";
+import {
+  formatArabicAgo,
+  formatBulkConfirmedToast,
+  formatSelectedProductsText,
+} from "@/lib/format/date";
 import {
   getOfferStatusVariant,
   getPriceAgeText,
@@ -129,10 +135,17 @@ function SelectionCheckbox({
 }
 
 export function MyProductsView() {
+  const searchParams = useSearchParams();
+  const listQueryString = searchParams.toString();
   const toast = useToast();
   const state = useMyProducts();
 
   const [editingPriceId, setEditingPriceId] = useState<string | null>(null);
+  const [savedPriceIds, setSavedPriceIds] = useState<Record<string, boolean>>(
+    {},
+  );
+  const [availFailIds, setAvailFailIds] = useState<Record<string, boolean>>({});
+  const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [draftCategory, setDraftCategory] = useState(state.categoryId);
   const [draftAvail, setDraftAvail] = useState<ProductsAvailFilter>(
@@ -194,13 +207,17 @@ export function MyProductsView() {
     try {
       await state.updatePrice({ offerId, priceNis });
       setEditingPriceId(null);
+      setSavedPriceIds((prev) => ({ ...prev, [offerId]: true }));
+      window.setTimeout(() => {
+        setSavedPriceIds((prev) => {
+          const next = { ...prev };
+          delete next[offerId];
+          return next;
+        });
+      }, 2500);
       toast.success("تم حفظ السعر. وقت تأكيد التوفر ما تغيّر.");
     } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "ما قدرنا نحفظ السعر، جرّب مرة ثانية.";
-      toast.error(msg);
+      toast.error("ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة.");
       throw err;
     }
   }
@@ -209,19 +226,23 @@ export function MyProductsView() {
     offerId: string,
     availabilityStatus: "available" | "unavailable",
   ) {
+    setAvailFailIds((prev) => {
+      if (!prev[offerId]) return prev;
+      const next = { ...prev };
+      delete next[offerId];
+      return next;
+    });
     try {
       await state.confirmAvailability({ offerId, availabilityStatus });
       if (availabilityStatus === "available") {
         toast.success("تم تأكيد التوفر. السعر ووقت تحديثه ما تغيّروا.");
       } else {
-        toast.success("تم تسجيل المنتج كغير متوفر.");
+        toast.success("صار المنتج غير متوفر. بتقدر ترجّعه بأي وقت.");
       }
     } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "ما قدرنا نحدّث التوفر، جرّب مرة ثانية.";
-      toast.error(msg);
+      setAvailFailIds((prev) => ({ ...prev, [offerId]: true }));
+      toast.error("ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة.");
+      throw err;
     }
   }
 
@@ -645,6 +666,51 @@ export function MyProductsView() {
             </div>
           ) : (
             <>
+              {/* Bulk Selection Bar (bkSel) */}
+              {state.selectedIds.length > 0 && (
+                <div
+                  role="region"
+                  aria-label="تحديد المنتجات"
+                  className="flex flex-col gap-2.5 rounded-md border border-border-default bg-surface-default px-4 py-3 max-lg:fixed max-lg:inset-x-4 max-lg:bottom-[84px] max-lg:z-20 max-lg:shadow-xl lg:flex-row lg:items-center lg:justify-between"
+                >
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p className="text-label text-text-primary">
+                      {state.allNeedsConfirmSelectedOnPage
+                        ? `${formatSelectedProductsText(state.selectedIds.length)}، كل اللي بحاجة لتأكيد بهالصفحة`
+                        : formatSelectedProductsText(state.selectedIds.length)}
+                    </p>
+                    {state.needsConfirmOnPageIds.length > 0 &&
+                      !state.allNeedsConfirmSelectedOnPage && (
+                        <button
+                          type="button"
+                          onClick={state.selectNeedsConfirmationOnPage}
+                          className="cursor-pointer text-label text-text-link hover:underline"
+                        >
+                          تحديد المحتاجة لتأكيد
+                        </button>
+                      )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setBulkDialogOpen(true)}
+                      className="max-sm:flex-1"
+                    >
+                      تأكيد توفر المحدد
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={state.clearSelection}
+                    >
+                      إلغاء التحديد
+                    </Button>
+                  </div>
+                </div>
+              )}
+
               {/* Desktop Table (>= 1024px) */}
               <div className="hidden lg:block">
                 <Table>
@@ -677,6 +743,8 @@ export function MyProductsView() {
                       );
                       const isConfirming = state.confirmingOfferId === item.id;
                       const isSavingPrice = state.savingPriceOfferId === item.id;
+                      const isJustSavedPrice = Boolean(savedPriceIds[item.id]);
+                      const hasAvailFailed = Boolean(availFailIds[item.id]);
                       const isEditingPrice = editingPriceId === item.id;
                       const isSelected = Boolean(state.selectedIdMap[item.id]);
                       const isUnavailable =
@@ -761,9 +829,15 @@ export function MyProductsView() {
                                       شيكل
                                     </span>
                                   </span>
-                                  <span className="text-body-sm whitespace-nowrap text-text-secondary">
-                                    {getPriceAgeText(item)}
-                                  </span>
+                                  {isJustSavedPrice ? (
+                                    <span className="text-body-sm whitespace-nowrap text-status-available">
+                                      تم حفظ السعر
+                                    </span>
+                                  ) : (
+                                    <span className="text-body-sm whitespace-nowrap text-text-secondary">
+                                      {getPriceAgeText(item)}
+                                    </span>
+                                  )}
                                 </button>
                                 <button
                                   type="button"
@@ -780,7 +854,12 @@ export function MyProductsView() {
 
                           {/* حالة التوفر */}
                           <TCell className="px-3">
-                            <StatusBadge variant={statusVariant} />
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {item.hiddenByAdmin && (
+                                <StatusBadge variant="hidden" label="مخفي" />
+                              )}
+                              <StatusBadge variant={statusVariant} />
+                            </div>
                           </TCell>
 
                           {/* آخر تأكيد */}
@@ -790,30 +869,9 @@ export function MyProductsView() {
 
                           {/* الإجراءات */}
                           <TCell className="px-3">
-                            <div className="flex items-center justify-end gap-1.5">
-                              {isUnavailable ? (
-                                <button
-                                  type="button"
-                                  disabled={isConfirming || isJustConfirmed}
-                                  onClick={() =>
-                                    void handleConfirmAvailability(
-                                      item.id,
-                                      "available",
-                                    )
-                                  }
-                                  className="inline-flex h-10 min-w-[172px] shrink-0 cursor-pointer items-center justify-center rounded-md border border-border-strong bg-transparent px-3 text-label whitespace-nowrap text-text-primary transition-colors hover:bg-surface-elevated disabled:opacity-60"
-                                >
-                                  {isConfirming ? (
-                                    <span className="inline-flex items-center gap-1.5">
-                                      <Spinner size="sm" />
-                                      <span>جارٍ التحديث</span>
-                                    </span>
-                                  ) : (
-                                    <span>رجّعه متوفر</span>
-                                  )}
-                                </button>
-                              ) : (
-                                <>
+                            <div className="flex flex-col items-end gap-1">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {isUnavailable ? (
                                   <button
                                     type="button"
                                     disabled={isConfirming || isJustConfirmed}
@@ -823,60 +881,92 @@ export function MyProductsView() {
                                         "available",
                                       )
                                     }
-                                    className={`inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-label whitespace-nowrap transition-colors disabled:cursor-default ${
-                                      isJustConfirmed
-                                        ? "bg-status-available-surface text-status-available"
-                                        : isStaleOrUnconfirmed
-                                          ? "bg-action-secondary text-text-primary hover:bg-border-default disabled:opacity-60"
-                                          : "border border-border-default bg-transparent text-text-primary hover:bg-surface-elevated disabled:opacity-60"
-                                    }`}
+                                    className="inline-flex h-10 min-w-[172px] shrink-0 cursor-pointer items-center justify-center rounded-md border border-border-strong bg-transparent px-3 text-label whitespace-nowrap text-text-primary transition-colors hover:bg-surface-elevated disabled:opacity-60"
                                   >
                                     {isConfirming ? (
-                                      <>
+                                      <span className="inline-flex items-center gap-1.5">
                                         <Spinner size="sm" />
-                                        <span>جارٍ التأكيد</span>
-                                      </>
-                                    ) : isJustConfirmed ? (
-                                      <>
-                                        <CheckCircleIcon className="size-4 shrink-0" />
-                                        <span>تأكّد الآن</span>
-                                      </>
+                                        <span>جارٍ التحديث</span>
+                                      </span>
                                     ) : (
-                                      <>
-                                        {isStaleOrUnconfirmed && (
-                                          <CheckIcon className="size-4 shrink-0" />
-                                        )}
-                                        <span>تأكيد التوفر</span>
-                                      </>
+                                      <span>رجّعه متوفر</span>
                                     )}
                                   </button>
+                                ) : (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={isConfirming || isJustConfirmed}
+                                      onClick={() =>
+                                        void handleConfirmAvailability(
+                                          item.id,
+                                          "available",
+                                        )
+                                      }
+                                      className={`inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-label whitespace-nowrap transition-colors disabled:cursor-default ${
+                                        isJustConfirmed
+                                          ? "bg-status-available-surface text-status-available"
+                                          : isStaleOrUnconfirmed
+                                            ? "bg-action-secondary text-text-primary hover:bg-border-default disabled:opacity-60"
+                                            : "border border-border-default bg-transparent text-text-primary hover:bg-surface-elevated disabled:opacity-60"
+                                      }`}
+                                    >
+                                      {isConfirming ? (
+                                        <>
+                                          <Spinner size="sm" />
+                                          <span>جارٍ التحديث</span>
+                                        </>
+                                      ) : isJustConfirmed ? (
+                                        <>
+                                          <CheckCircleIcon className="size-4 shrink-0" />
+                                          <span>تأكّد الآن</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          {isStaleOrUnconfirmed && (
+                                            <CheckIcon className="size-4 shrink-0" />
+                                          )}
+                                          <span>تأكيد التوفر</span>
+                                        </>
+                                      )}
+                                    </button>
 
-                                  <button
-                                    type="button"
-                                    disabled={isConfirming || isJustConfirmed}
-                                    onClick={() =>
-                                      void handleConfirmAvailability(
-                                        item.id,
-                                        "unavailable",
-                                      )
-                                    }
-                                    className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-md px-2 text-label whitespace-nowrap text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
-                                  >
-                                    غير متوفر
-                                  </button>
-                                </>
+                                    <button
+                                      type="button"
+                                      disabled={isConfirming || isJustConfirmed}
+                                      onClick={() =>
+                                        void handleConfirmAvailability(
+                                          item.id,
+                                          "unavailable",
+                                        )
+                                      }
+                                      className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-md px-2 text-label whitespace-nowrap text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                                    >
+                                      غير متوفر
+                                    </button>
+                                  </>
+                                )}
+
+                                <button
+                                  type="button"
+                                  aria-expanded={menuState?.offer.id === item.id}
+                                  aria-haspopup="menu"
+                                  aria-label={`خيارات ${item.name}`}
+                                  onClick={(e) => openRowMenu(e, item)}
+                                  className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary"
+                                >
+                                  <MoreHorizontalIcon className="size-5" />
+                                </button>
+                              </div>
+
+                              {hasAvailFailed && (
+                                <p
+                                  role="alert"
+                                  className="text-body-sm text-status-unavailable"
+                                >
+                                  ما تحدّث. حاول مرة ثانية
+                                </p>
                               )}
-
-                              <button
-                                type="button"
-                                aria-expanded={menuState?.offer.id === item.id}
-                                aria-haspopup="menu"
-                                aria-label={`خيارات ${item.name}`}
-                                onClick={(e) => openRowMenu(e, item)}
-                                className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary"
-                              >
-                                <MoreHorizontalIcon className="size-5" />
-                              </button>
                             </div>
                           </TCell>
                         </TRow>
@@ -894,6 +984,8 @@ export function MyProductsView() {
                   );
                   const isConfirming = state.confirmingOfferId === item.id;
                   const isSavingPrice = state.savingPriceOfferId === item.id;
+                  const isJustSavedPrice = Boolean(savedPriceIds[item.id]);
+                  const hasAvailFailed = Boolean(availFailIds[item.id]);
                   const isEditingPrice = editingPriceId === item.id;
                   const isSelected = Boolean(state.selectedIdMap[item.id]);
                   const isUnavailable =
@@ -983,9 +1075,15 @@ export function MyProductsView() {
                                   شيكل
                                 </span>
                               </span>
-                              <span className="text-body-sm text-text-secondary">
-                                {getPriceAgeText(item)}
-                              </span>
+                              {isJustSavedPrice ? (
+                                <span className="text-body-sm text-status-available">
+                                  تم حفظ السعر
+                                </span>
+                              ) : (
+                                <span className="text-body-sm text-text-secondary">
+                                  {getPriceAgeText(item)}
+                                </span>
+                              )}
                             </button>
                             <button
                               type="button"
@@ -998,7 +1096,12 @@ export function MyProductsView() {
                           </div>
 
                           <div className="flex flex-col items-end gap-1">
-                            <StatusBadge variant={statusVariant} />
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              {item.hiddenByAdmin && (
+                                <StatusBadge variant="hidden" label="مخفي" />
+                              )}
+                              <StatusBadge variant={statusVariant} />
+                            </div>
                             <span className="text-body-sm text-text-secondary">
                               {confirmAgeText}
                             </span>
@@ -1049,7 +1152,7 @@ export function MyProductsView() {
                             {isConfirming ? (
                               <>
                                 <Spinner size="sm" />
-                                <span>جارٍ التأكيد</span>
+                                <span>جارٍ التحديث</span>
                               </>
                             ) : isJustConfirmed ? (
                               <>
@@ -1080,6 +1183,15 @@ export function MyProductsView() {
                             غير متوفر
                           </button>
                         </div>
+                      )}
+
+                      {hasAvailFailed && (
+                        <p
+                          role="alert"
+                          className="text-body-sm text-status-unavailable"
+                        >
+                          ما تحدّث. حاول مرة ثانية
+                        </p>
                       )}
                     </article>
                   );
@@ -1162,19 +1274,15 @@ export function MyProductsView() {
           }}
           className="fixed z-40 w-48 rounded-md border border-border-default bg-surface-elevated p-1.5 shadow-xl"
         >
-          <button
-            type="button"
+          <Link
+            href={`/merchant/products/${menuState.offer.id}${listQueryString ? `?${listQueryString}` : ""}`}
             role="menuitem"
-            onClick={() => {
-              const id = menuState.offer.id;
-              setMenuState(null);
-              state.openDrawer(id);
-            }}
-            className="flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-sm px-3 text-body text-text-primary transition-colors hover:bg-background-secondary"
+            onClick={() => setMenuState(null)}
+            className="flex h-10 w-full items-center gap-2.5 rounded-sm px-3 text-body text-text-primary transition-colors hover:bg-background-secondary"
           >
             <InfoIcon className="size-4 text-text-secondary" />
             <span>تفاصيل المنتج</span>
-          </button>
+          </Link>
 
           <button
             type="button"
@@ -1227,20 +1335,10 @@ export function MyProductsView() {
         onClose={() => setFilterSheetOpen(false)}
         title="تصفية المنتجات"
         actions={
-          <div className="flex w-full gap-2">
-            <Button
-              variant="outline"
-              fullWidth
-              onClick={() => {
-                state.clearFilters();
-                setFilterSheetOpen(false);
-              }}
-            >
-              مسح الفلتر
-            </Button>
+          <>
             <Button
               variant="primary"
-              fullWidth
+              className="w-full md:w-auto md:flex-1"
               onClick={() => {
                 state.setCategoryId(draftCategory);
                 state.setAvailFilter(draftAvail);
@@ -1250,7 +1348,17 @@ export function MyProductsView() {
             >
               تطبيق
             </Button>
-          </div>
+            <Button
+              variant="outline"
+              className="w-full md:w-auto md:flex-1"
+              onClick={() => {
+                state.clearFilters();
+                setFilterSheetOpen(false);
+              }}
+            >
+              مسح الفلتر
+            </Button>
+          </>
         }
       >
         <div className="flex flex-col gap-3">
@@ -1277,6 +1385,19 @@ export function MyProductsView() {
         </div>
       </Dialog>
 
+      {/* Bulk Confirm Dialog (bkSum / bkRun / bkPart / bkRetry) */}
+      <BulkConfirmDialog
+        open={bulkDialogOpen}
+        items={state.selectedItems}
+        onClose={() => setBulkDialogOpen(false)}
+        onRunBulkConfirm={state.runBulkConfirm}
+        onComplete={(confirmedCount) => {
+          setBulkDialogOpen(false);
+          state.clearSelection();
+          toast.success(formatBulkConfirmedToast(confirmedCount));
+        }}
+      />
+
       {/* Product Detail Drawer */}
       <ProductDetailDrawer
         open={Boolean(state.selectedOfferId)}
@@ -1301,6 +1422,7 @@ export function MyProductsView() {
           state.selectedOfferId &&
             state.justConfirmedIds[state.selectedOfferId],
         )}
+        listQueryString={listQueryString}
         onSavePrice={handleSavePrice}
         onConfirmAvailability={handleConfirmAvailability}
       />

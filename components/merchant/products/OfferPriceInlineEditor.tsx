@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, XIcon } from "@/components/icons/MawjoodIcons";
 import { Spinner } from "@/components/ui/Spinner";
-import { getApiErrorMessage } from "@/lib/api/errors";
 
 export function OfferPriceInlineEditor({
   initialPrice,
@@ -30,9 +29,16 @@ export function OfferPriceInlineEditor({
   }, []);
 
   async function handleSubmit() {
-    const numeric = Number(draft.trim());
-    if (!draft.trim() || !Number.isFinite(numeric) || numeric <= 0) {
-      setError("اكتب سعر صحيح أكبر من صفر");
+    const trimmed = draft.trim();
+    const numeric = Number(trimmed);
+    if (!trimmed || !Number.isFinite(numeric) || numeric <= 0) {
+      setError("اكتب سعر أكبر من صفر");
+      inputRef.current?.focus();
+      return;
+    }
+
+    if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
+      setError("اكتب سعر برقمين عشريين على الأكثر");
       inputRef.current?.focus();
       return;
     }
@@ -45,29 +51,30 @@ export function OfferPriceInlineEditor({
     setError(null);
     try {
       await onSave(numeric);
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : getApiErrorMessage(undefined, undefined);
-      setError(msg);
+    } catch {
+      setError("ما انحفظ. جرّب مرة ثانية");
     }
   }
 
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-1.5">
-        <div className="flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-md border-2 border-border-focused bg-surface-field px-2.5">
+        <div
+          className={`flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-md border-2 bg-surface-field px-2.5 transition-colors ${
+            error ? "border-status-unavailable" : "border-border-focused"
+          }`}
+        >
           <input
             ref={inputRef}
             type="number"
             inputMode="decimal"
-            step="any"
+            step="0.01"
             min="0.01"
             dir="ltr"
             value={draft}
             disabled={isSaving}
             aria-label={`سعر ${productName}`}
+            aria-invalid={Boolean(error) || undefined}
             onChange={(e) => {
               setDraft(e.target.value);
               if (error) setError(null);
@@ -113,11 +120,12 @@ export function OfferPriceInlineEditor({
         </button>
       </div>
       <p
+        role={error ? "alert" : undefined}
         className={`text-body-sm ${
           error ? "text-status-unavailable" : "text-text-secondary"
         }`}
       >
-        {error ?? helperText}
+        {isSaving ? "جارٍ الحفظ" : (error ?? helperText)}
       </p>
     </div>
   );

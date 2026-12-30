@@ -59,9 +59,7 @@ export function MerchantOverview() {
       await overview.updatePrice({ offerId, priceNis });
       toast.success("تم حفظ السعر. وقت تأكيد التوفر ما تغيّر.");
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "ما قدرنا نحفظ السعر، جرّب مرة ثانية.";
-      toast.error(msg);
+      toast.error("ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة.");
       throw err;
     }
   }
@@ -75,12 +73,11 @@ export function MerchantOverview() {
       if (availabilityStatus === "available") {
         toast.success("تم تأكيد التوفر. السعر ووقت تحديثه ما تغيّروا.");
       } else {
-        toast.success("تم تسجيل المنتج كغير متوفر.");
+        toast.success("صار المنتج غير متوفر. بتقدر ترجّعه بأي وقت.");
       }
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "ما قدرنا نحدّث التوفر، جرّب مرة ثانية.";
-      toast.error(msg);
+      toast.error("ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة.");
+      throw err;
     }
   }
 

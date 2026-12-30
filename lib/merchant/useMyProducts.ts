@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiGet, type ApiMeta } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import {
+  parseMockFailMode,
+  useBulkConfirmAvailability,
   useCategories,
   useConfirmAvailability,
   useOfferDetail,
@@ -98,6 +100,7 @@ export function useMyProducts() {
   const pathname = usePathname();
 
   const mockMode = parseProductsMockMode(searchParams.get("mock"));
+  const mockFail = parseMockFailMode(searchParams.get("mockFail"));
   const isMocked = Boolean(mockMode);
 
   const tab = parseTabParam(
@@ -190,6 +193,7 @@ export function useMyProducts() {
   useEffect(() => {
     if (searchInput === urlQuery) return;
     const timer = window.setTimeout(() => {
+      setSelectedIdMap({});
       setDebouncedDraft({ baseUrlQuery: urlQuery, value: searchInput });
       updateUrlParams({
         q: searchInput.trim() || null,
@@ -201,6 +205,7 @@ export function useMyProducts() {
 
   const setTab = useCallback(
     (nextTab: ProductsTab) => {
+      setSelectedIdMap({});
       updateUrlParams({
         tab: nextTab === "all" ? null : nextTab,
         avail: null,
@@ -212,6 +217,7 @@ export function useMyProducts() {
 
   const setCategoryId = useCallback(
     (nextCatId: string) => {
+      setSelectedIdMap({});
       updateUrlParams({
         category_id: nextCatId || null,
         page: null,
@@ -222,6 +228,7 @@ export function useMyProducts() {
 
   const setAvailFilter = useCallback(
     (nextAvail: ProductsAvailFilter) => {
+      setSelectedIdMap({});
       updateUrlParams({
         avail: nextAvail === "all" ? null : nextAvail,
         page: null,
@@ -232,6 +239,7 @@ export function useMyProducts() {
 
   const setSort = useCallback(
     (nextSort: OfferSortOption) => {
+      setSelectedIdMap({});
       updateUrlParams({
         sort: nextSort === "oldest_confirmation" ? null : nextSort,
         page: null,
@@ -242,6 +250,7 @@ export function useMyProducts() {
 
   const setPage = useCallback(
     (nextPage: number) => {
+      setSelectedIdMap({});
       updateUrlParams({
         page: nextPage <= 1 ? null : String(nextPage),
       });
@@ -250,6 +259,7 @@ export function useMyProducts() {
   );
 
   const clearFilters = useCallback(() => {
+    setSelectedIdMap({});
     updateUrlParams({
       category_id: null,
       avail: null,
@@ -259,6 +269,7 @@ export function useMyProducts() {
   }, [updateUrlParams]);
 
   const clearSearch = useCallback(() => {
+    setSelectedIdMap({});
     setSearchDraft(null);
     setDebouncedDraft(null);
     updateUrlParams({
@@ -268,6 +279,7 @@ export function useMyProducts() {
   }, [updateUrlParams]);
 
   const clearAllFiltersAndSearch = useCallback(() => {
+    setSelectedIdMap({});
     setSearchDraft(null);
     setDebouncedDraft(null);
     updateUrlParams({
@@ -345,16 +357,20 @@ export function useMyProducts() {
 
   const priceMutation = useUpdateOfferPrice({
     isMocked,
+    mockFail,
     onMockMutate: (offerId, priceNis) => {
       const snapshot = mockState;
       const nowIso = new Date().toISOString();
       updateMockState((prev) => {
+        const current = prev.items.find((i) => i.id === offerId);
         const nextHistoryItem: OfferHistoryTimelineItem = {
           id: `h-p-edit-${Date.now()}`,
           kind: "price",
           timestamp: nowIso,
           priceNis,
-          label: `السعر ${priceNis} شيكل`,
+          previousPriceNis: current?.priceNis,
+          label: `السعر صار ${priceNis} شيكل`,
+          sourceLabel: "تعديل من اللوحة",
           mockTimeLabel: "الآن",
         };
         return {
@@ -389,12 +405,10 @@ export function useMyProducts() {
 
   const confirmMutation = useConfirmAvailability({
     isMocked,
+    mockFail,
     onMockMutate: (offerId, availabilityStatus) => {
       const snapshot = mockState;
       const nowIso = new Date().toISOString();
-      if (availabilityStatus === "available") {
-        setJustConfirmedIds((prev) => ({ ...prev, [offerId]: true }));
-      }
       updateMockState((prev) => {
         const nextHistoryItem: OfferHistoryTimelineItem = {
           id: `h-a-conf-${Date.now()}`,
@@ -403,8 +417,9 @@ export function useMyProducts() {
           availabilityStatus,
           label:
             availabilityStatus === "available"
-              ? "تأكّد التوفر"
+              ? "تأكد التوفر"
               : "صار غير متوفر",
+          sourceLabel: "من صفحة منتجاتي",
           mockTimeLabel: "الآن",
         };
         return {
@@ -448,31 +463,57 @@ export function useMyProducts() {
       offerId: string;
       availabilityStatus: "available" | "unavailable";
     }) => {
+      await confirmMutation.mutateAsync({ offerId, availabilityStatus });
       if (availabilityStatus === "available") {
         setJustConfirmedIds((prev) => ({ ...prev, [offerId]: true }));
-      }
-      try {
-        await confirmMutation.mutateAsync({ offerId, availabilityStatus });
-        if (availabilityStatus === "available") {
-          window.setTimeout(() => {
-            setJustConfirmedIds((prev) => {
-              const next = { ...prev };
-              delete next[offerId];
-              return next;
-            });
-          }, 1500);
-        }
-      } catch (err) {
-        setJustConfirmedIds((prev) => {
-          const next = { ...prev };
-          delete next[offerId];
-          return next;
-        });
-        throw err;
+        window.setTimeout(() => {
+          setJustConfirmedIds((prev) => {
+            const next = { ...prev };
+            delete next[offerId];
+            return next;
+          });
+        }, 1500);
       }
     },
     [confirmMutation],
   );
+
+  const bulkConfirmMutation = useBulkConfirmAvailability({
+    isMocked,
+    mockFail,
+    onMockSuccess: (succeededIds, confirmedAt) => {
+      const succeededLookup = new Set(succeededIds);
+      updateMockState((prev) => {
+        const nextHistories = { ...prev.histories };
+        for (const id of succeededIds) {
+          const entry: OfferHistoryTimelineItem = {
+            id: `h-bulk-${id}-${Date.now()}`,
+            kind: "availability",
+            timestamp: confirmedAt,
+            availabilityStatus: "available",
+            label: "تأكد التوفر",
+            sourceLabel: "تأكيد جماعي",
+            mockTimeLabel: "الآن",
+          };
+          nextHistories[id] = [entry, ...(nextHistories[id] ?? [])];
+        }
+        return {
+          items: prev.items.map((item) =>
+            succeededLookup.has(item.id)
+              ? {
+                  ...item,
+                  availabilityStatus: "available",
+                  freshnessTier: "fresh",
+                  lastConfirmedAt: confirmedAt,
+                  mockConfirmLabel: "الآن",
+                }
+              : item,
+          ),
+          histories: nextHistories,
+        };
+      });
+    },
+  });
 
   const openDrawer = useCallback((offerId: string) => {
     setHistoryLimit(10);
@@ -722,6 +763,37 @@ export function useMyProducts() {
     setSelectedIdMap({});
   }, []);
 
+  const selectedItems = useMemo(
+    () => items.filter((item) => Boolean(selectedIdMap[item.id])),
+    [items, selectedIdMap],
+  );
+
+  const needsConfirmOnPageIds = useMemo(
+    () =>
+      items
+        .filter(
+          (item) =>
+            item.availabilityStatus === "available" &&
+            item.freshnessTier !== "fresh",
+        )
+        .map((item) => item.id),
+    [items],
+  );
+
+  const selectNeedsConfirmationOnPage = useCallback(() => {
+    if (needsConfirmOnPageIds.length === 0) return;
+    const next: Record<string, boolean> = {};
+    for (const id of needsConfirmOnPageIds) {
+      next[id] = true;
+    }
+    setSelectedIdMap(next);
+  }, [needsConfirmOnPageIds]);
+
+  const allNeedsConfirmSelectedOnPage =
+    needsConfirmOnPageIds.length > 0 &&
+    selectedIds.length === needsConfirmOnPageIds.length &&
+    needsConfirmOnPageIds.every((id) => Boolean(selectedIdMap[id]));
+
   const allPageSelected =
     items.length > 0 && items.every((item) => Boolean(selectedIdMap[item.id]));
   const somePageSelected =
@@ -762,10 +834,14 @@ export function useMyProducts() {
     selectedOfferId,
     selectedIdMap,
     selectedIds,
+    selectedItems,
+    needsConfirmOnPageIds,
+    allNeedsConfirmSelectedOnPage,
     allPageSelected,
     somePageSelected,
     toggleSelectRow,
     toggleSelectAllOnPage,
+    selectNeedsConfirmationOnPage,
     clearSelection,
     drawerOffer,
     drawerDetailLoading: isMocked ? false : detailQuery.isLoading && !listOfferMatch,
@@ -788,5 +864,6 @@ export function useMyProducts() {
     confirmingOfferId: confirmMutation.isPending
       ? (confirmMutation.variables?.offerId ?? null)
       : null,
+    runBulkConfirm: bulkConfirmMutation.mutateAsync,
   };
 }

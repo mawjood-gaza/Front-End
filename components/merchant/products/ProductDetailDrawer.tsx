@@ -36,6 +36,7 @@ type ProductDetailDrawerProps = {
   isSavingPrice: boolean;
   isConfirming: boolean;
   isJustConfirmed: boolean;
+  listQueryString?: string;
   onSavePrice: (offerId: string, priceNis: number) => Promise<void>;
   onConfirmAvailability: (
     offerId: string,
@@ -57,6 +58,7 @@ export function ProductDetailDrawer({
   isSavingPrice,
   isConfirming,
   isJustConfirmed,
+  listQueryString,
   onSavePrice,
   onConfirmAvailability,
 }: ProductDetailDrawerProps) {
@@ -64,10 +66,14 @@ export function ProductDetailDrawer({
     null,
   );
   const [savedForOfferId, setSavedForOfferId] = useState<string | null>(null);
+  const [availFailForOfferId, setAvailFailForOfferId] = useState<string | null>(
+    null,
+  );
 
   const offerId = offer?.id ?? null;
   const editingPrice = Boolean(open && offerId && editingForOfferId === offerId);
   const justSavedPrice = Boolean(open && offerId && savedForOfferId === offerId);
+  const availFailed = Boolean(open && offerId && availFailForOfferId === offerId);
 
   const statusVariant = offer
     ? isJustConfirmed
@@ -98,6 +104,20 @@ export function ProductDetailDrawer({
     setSavedForOfferId(offer.id);
   }
 
+  async function handleConfirm(status: "available" | "unavailable") {
+    if (!offer) return;
+    setAvailFailForOfferId(null);
+    try {
+      await onConfirmAvailability(offer.id, status);
+    } catch {
+      setAvailFailForOfferId(offer.id);
+    }
+  }
+
+  const detailsHref = offer
+    ? `/merchant/products/${offer.id}${listQueryString ? `?${listQueryString}` : ""}`
+    : "/merchant/products";
+
   return (
     <Drawer
       open={open}
@@ -105,12 +125,21 @@ export function ProductDetailDrawer({
       title="تفاصيل المنتج"
       footer={
         offer ? (
-          <Link
-            href={`/merchant/products/${offer.id}/edit`}
-            className="inline-flex h-12 w-full items-center justify-center rounded-md border border-border-strong bg-transparent px-4 text-button text-text-primary transition-colors hover:bg-surface-elevated"
-          >
-            تعديل المنتج
-          </Link>
+          <div className="flex w-full gap-2">
+            <Link
+              href={detailsHref}
+              onClick={onClose}
+              className="inline-flex h-12 min-w-0 flex-1 items-center justify-center rounded-md bg-action-primary px-3 text-button text-action-on-primary transition-colors hover:bg-action-primary-hover"
+            >
+              عرض كل التفاصيل
+            </Link>
+            <Link
+              href={`/merchant/products/${offer.id}/edit`}
+              className="inline-flex h-12 min-w-0 flex-1 items-center justify-center rounded-md border border-border-strong bg-transparent px-3 text-button text-text-primary transition-colors hover:bg-surface-elevated"
+            >
+              تعديل المنتج
+            </Link>
+          </div>
         ) : undefined
       }
     >
@@ -177,9 +206,7 @@ export function ProductDetailDrawer({
               <button
                 type="button"
                 disabled={isConfirming || isJustConfirmed}
-                onClick={() =>
-                  void onConfirmAvailability(offer.id, "available")
-                }
+                onClick={() => void handleConfirm("available")}
                 className={`flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-label transition-colors disabled:cursor-default ${
                   isJustConfirmed
                     ? "bg-status-available-surface text-status-available"
@@ -189,7 +216,7 @@ export function ProductDetailDrawer({
                 {isConfirming ? (
                   <>
                     <Spinner size="sm" />
-                    <span>جارٍ التأكيد</span>
+                    <span>جارٍ التحديث</span>
                   </>
                 ) : isJustConfirmed ? (
                   <>
@@ -212,9 +239,7 @@ export function ProductDetailDrawer({
                 <button
                   type="button"
                   disabled={isConfirming || isJustConfirmed}
-                  onClick={() =>
-                    void onConfirmAvailability(offer.id, "unavailable")
-                  }
+                  onClick={() => void handleConfirm("unavailable")}
                   className="flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-md px-3 text-label text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
                 >
                   غير متوفر
@@ -222,9 +247,15 @@ export function ProductDetailDrawer({
               )}
             </div>
 
-            <p className="text-body-sm text-text-secondary">
-              تأكيد التوفر ما بيغيّر السعر.
-            </p>
+            {availFailed ? (
+              <p role="alert" className="text-body-sm text-status-unavailable">
+                ما تحدّث. حاول مرة ثانية
+              </p>
+            ) : (
+              <p className="text-body-sm text-text-secondary">
+                تأكيد التوفر ما بيغيّر السعر.
+              </p>
+            )}
           </section>
 
           {/* Section: Current Price */}

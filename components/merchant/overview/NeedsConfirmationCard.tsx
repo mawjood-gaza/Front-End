@@ -7,15 +7,14 @@ import {
   CheckIcon,
   EditIcon,
   MoreHorizontalIcon,
-  XIcon,
 } from "@/components/icons/MawjoodIcons";
 import { ProductThumb } from "@/components/merchant/overview/ProductThumb";
+import { OfferPriceInlineEditor } from "@/components/merchant/products/OfferPriceInlineEditor";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/Spinner";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { getApiErrorMessage } from "@/lib/api/errors";
 import { formatArabicAgo } from "@/lib/format/date";
 import {
   getOfferStatusVariant,
@@ -51,18 +50,12 @@ export function NeedsConfirmationCard({
   onConfirmAvailability,
 }: NeedsConfirmationCardProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [priceDraft, setPriceDraft] = useState("");
-  const [priceError, setPriceError] = useState<string | null>(null);
+  const [savedPriceIds, setSavedPriceIds] = useState<Record<string, boolean>>(
+    {},
+  );
+  const [availFailIds, setAvailFailIds] = useState<Record<string, boolean>>({});
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const priceInputRef = useRef<HTMLInputElement>(null);
   const menuContainerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (editingId) {
-      priceInputRef.current?.focus();
-      priceInputRef.current?.select();
-    }
-  }, [editingId]);
 
   useEffect(() => {
     if (!openMenuId) return;
@@ -87,41 +80,33 @@ export function NeedsConfirmationCard({
     };
   }, [openMenuId]);
 
-  function startEditing(item: DashboardOfferItem) {
-    setEditingId(item.id);
-    setPriceDraft(String(item.priceNis));
-    setPriceError(null);
-  }
-
-  function cancelEditing() {
+  async function submitPrice(item: DashboardOfferItem, priceNis: number) {
+    await onSavePrice(item.id, priceNis);
     setEditingId(null);
-    setPriceDraft("");
-    setPriceError(null);
+    setSavedPriceIds((prev) => ({ ...prev, [item.id]: true }));
+    window.setTimeout(() => {
+      setSavedPriceIds((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+    }, 2500);
   }
 
-  async function submitPrice(item: DashboardOfferItem) {
-    const numeric = Number(priceDraft.trim());
-    if (!priceDraft.trim() || !Number.isFinite(numeric) || numeric <= 0) {
-      setPriceError("اكتب سعر صحيح أكبر من صفر");
-      priceInputRef.current?.focus();
-      return;
-    }
-
-    if (numeric === item.priceNis) {
-      cancelEditing();
-      return;
-    }
-
-    setPriceError(null);
+  async function triggerConfirm(
+    offerId: string,
+    status: "available" | "unavailable",
+  ) {
+    setAvailFailIds((prev) => {
+      if (!prev[offerId]) return prev;
+      const next = { ...prev };
+      delete next[offerId];
+      return next;
+    });
     try {
-      await onSavePrice(item.id, numeric);
-      cancelEditing();
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : getApiErrorMessage(undefined, undefined);
-      setPriceError(msg);
+      await onConfirmAvailability(offerId, status);
+    } catch {
+      setAvailFailIds((prev) => ({ ...prev, [offerId]: true }));
     }
   }
 
@@ -132,10 +117,7 @@ export function NeedsConfirmationCard({
     >
       <div className="flex min-h-[52px] items-center justify-between gap-2 ps-4 pe-1 py-1">
         <div className="flex items-center gap-2">
-          <h2
-            id="needs-confirm-heading"
-            className="text-h3 text-text-primary"
-          >
+          <h2 id="needs-confirm-heading" className="text-h3 text-text-primary">
             منتجات بحاجة لتأكيد
           </h2>
           {!isLoading && !isError && totalCount > 0 && (
@@ -194,11 +176,13 @@ export function NeedsConfirmationCard({
             const isSavingPrice = savingPriceOfferId === item.id;
             const isConfirming = confirmingOfferId === item.id;
             const isJustConfirmed = Boolean(justConfirmedIds[item.id]);
+            const isJustSavedPrice = Boolean(savedPriceIds[item.id]);
+            const hasAvailFailed = Boolean(availFailIds[item.id]);
             const statusVariant = isJustConfirmed
               ? "available"
               : getOfferStatusVariant(item);
             const confirmAgeText = isJustConfirmed
-              ? "تأكّد الآن"
+              ? "الآن"
               : (item.mockConfirmLabel ??
                 `تأكّد ${formatArabicAgo(item.lastConfirmedAt)}`);
             const priceAgeText =
@@ -244,80 +228,20 @@ export function NeedsConfirmationCard({
                 </div>
 
                 {/* Price Cell (normal / inline edit) */}
-                <div className="w-full shrink-0 lg:w-[200px]">
+                <div className="w-full shrink-0 lg:w-[210px]">
                   {isEditing ? (
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center gap-1.5">
-                        <div className="flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-md border-2 border-border-focused bg-surface-field px-2.5">
-                          <input
-                            ref={priceInputRef}
-                            type="number"
-                            inputMode="decimal"
-                            step="any"
-                            min="0.01"
-                            dir="ltr"
-                            value={priceDraft}
-                            disabled={isSavingPrice}
-                            aria-label={`سعر ${item.name}`}
-                            onChange={(e) => {
-                              setPriceDraft(e.target.value);
-                              if (priceError) setPriceError(null);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                void submitPrice(item);
-                              } else if (e.key === "Escape") {
-                                e.preventDefault();
-                                cancelEditing();
-                              }
-                            }}
-                            className="min-w-0 flex-1 bg-transparent text-start text-label-lg text-text-field focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                          />
-                          <span className="shrink-0 text-body-sm text-text-secondary">
-                            شيكل
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={isSavingPrice}
-                          onClick={() => void submitPrice(item)}
-                          aria-label="حفظ السعر"
-                          title="حفظ"
-                          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md bg-action-primary text-action-on-primary transition-colors hover:bg-action-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                          {isSavingPrice ? (
-                            <Spinner size="sm" />
-                          ) : (
-                            <CheckIcon className="size-[18px]" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isSavingPrice}
-                          onClick={cancelEditing}
-                          aria-label="إلغاء تعديل السعر"
-                          title="إلغاء"
-                          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border-default text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                          <XIcon className="size-[18px]" />
-                        </button>
-                      </div>
-                      <p
-                        className={`text-body-sm ${
-                          priceError
-                            ? "text-status-unavailable"
-                            : "text-text-secondary"
-                        }`}
-                      >
-                        {priceError ?? "التوفر ما بيتغيّر"}
-                      </p>
-                    </div>
+                    <OfferPriceInlineEditor
+                      initialPrice={item.priceNis}
+                      productName={item.name}
+                      isSaving={isSavingPrice}
+                      onSave={(priceNis) => submitPrice(item, priceNis)}
+                      onCancel={() => setEditingId(null)}
+                    />
                   ) : (
                     <div className="flex items-center justify-between gap-2 rounded-md border border-border-subtle bg-background-secondary/40 px-3 py-2 lg:justify-end lg:border-0 lg:bg-transparent lg:p-0">
                       <button
                         type="button"
-                        onClick={() => startEditing(item)}
+                        onClick={() => setEditingId(item.id)}
                         disabled={isJustConfirmed}
                         className="flex min-w-0 cursor-pointer flex-col items-start rounded-sm text-start transition-colors hover:opacity-85 disabled:cursor-default lg:items-end lg:text-end"
                       >
@@ -329,13 +253,19 @@ export function NeedsConfirmationCard({
                             شيكل
                           </span>
                         </span>
-                        <span className="text-body-sm text-text-secondary">
-                          {priceAgeText}
-                        </span>
+                        {isJustSavedPrice ? (
+                          <span className="text-body-sm text-status-available">
+                            تم حفظ السعر
+                          </span>
+                        ) : (
+                          <span className="text-body-sm text-text-secondary">
+                            {priceAgeText}
+                          </span>
+                        )}
                       </button>
                       <button
                         type="button"
-                        onClick={() => startEditing(item)}
+                        onClick={() => setEditingId(item.id)}
                         disabled={isJustConfirmed}
                         aria-label={`تعديل سعر ${item.name}`}
                         title="تعديل السعر"
@@ -348,81 +278,92 @@ export function NeedsConfirmationCard({
                 </div>
 
                 {/* Availability & More Actions */}
-                <div className="flex w-full shrink-0 items-center gap-1.5 lg:w-auto">
-                  <button
-                    type="button"
-                    disabled={isConfirming || isJustConfirmed}
-                    onClick={() => void onConfirmAvailability(item.id, "available")}
-                    className={`flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-label transition-colors disabled:cursor-default lg:h-11 lg:flex-initial lg:min-w-[144px] ${
-                      isJustConfirmed
-                        ? "bg-status-available-surface text-status-available"
-                        : "bg-action-secondary text-text-primary hover:bg-border-default disabled:opacity-60"
-                    }`}
-                  >
-                    {isConfirming ? (
-                      <>
-                        <Spinner size="sm" />
-                        <span>جارٍ التأكيد</span>
-                      </>
-                    ) : isJustConfirmed ? (
-                      <>
-                        <CheckCircleIcon className="size-[18px] shrink-0" />
-                        <span>تأكّد التوفر الآن</span>
-                      </>
-                    ) : (
-                      <>
-                        <CheckIcon className="size-[18px] shrink-0" />
-                        <span>تأكيد التوفر</span>
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isConfirming || isJustConfirmed}
-                    onClick={() =>
-                      void onConfirmAvailability(item.id, "unavailable")
-                    }
-                    className="flex h-12 shrink-0 cursor-pointer items-center justify-center rounded-md px-2.5 text-label text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary disabled:pointer-events-none disabled:opacity-40 lg:h-11"
-                  >
-                    غير متوفر
-                  </button>
-
-                  <div
-                    ref={openMenuId === item.id ? menuContainerRef : undefined}
-                    className="relative shrink-0"
-                  >
+                <div className="flex w-full shrink-0 flex-col gap-1 lg:w-auto lg:items-end">
+                  <div className="flex w-full items-center gap-1.5 lg:w-auto">
                     <button
                       type="button"
-                      aria-expanded={openMenuId === item.id}
-                      aria-haspopup="menu"
-                      aria-label={`خيارات إضافية لـ ${item.name}`}
-                      onClick={() =>
-                        setOpenMenuId((prev) =>
-                          prev === item.id ? null : item.id,
-                        )
-                      }
-                      className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary"
+                      disabled={isConfirming || isJustConfirmed}
+                      onClick={() => void triggerConfirm(item.id, "available")}
+                      className={`flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-label transition-colors disabled:cursor-default lg:h-11 lg:flex-initial lg:min-w-[144px] ${
+                        isJustConfirmed
+                          ? "bg-status-available-surface text-status-available"
+                          : "bg-action-secondary text-text-primary hover:bg-border-default disabled:opacity-60"
+                      }`}
                     >
-                      <MoreHorizontalIcon className="size-5" />
+                      {isConfirming ? (
+                        <>
+                          <Spinner size="sm" />
+                          <span>جارٍ التحديث</span>
+                        </>
+                      ) : isJustConfirmed ? (
+                        <>
+                          <CheckCircleIcon className="size-[18px] shrink-0" />
+                          <span>تأكّد التوفر الآن</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckIcon className="size-[18px] shrink-0" />
+                          <span>تأكيد التوفر</span>
+                        </>
+                      )}
                     </button>
 
-                    {openMenuId === item.id && (
-                      <div
-                        role="menu"
-                        className="absolute end-0 top-full z-20 mt-1 w-44 rounded-md border border-border-default bg-surface-elevated p-1 shadow-lg"
+                    <button
+                      type="button"
+                      disabled={isConfirming || isJustConfirmed}
+                      onClick={() =>
+                        void triggerConfirm(item.id, "unavailable")
+                      }
+                      className="flex h-12 shrink-0 cursor-pointer items-center justify-center rounded-md px-2.5 text-label text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary disabled:pointer-events-none disabled:opacity-40 lg:h-11"
+                    >
+                      غير متوفر
+                    </button>
+
+                    <div
+                      ref={openMenuId === item.id ? menuContainerRef : undefined}
+                      className="relative shrink-0"
+                    >
+                      <button
+                        type="button"
+                        aria-expanded={openMenuId === item.id}
+                        aria-haspopup="menu"
+                        aria-label={`خيارات إضافية لـ ${item.name}`}
+                        onClick={() =>
+                          setOpenMenuId((prev) =>
+                            prev === item.id ? null : item.id,
+                          )
+                        }
+                        className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary"
                       >
-                        <Link
-                          href="/merchant/products"
-                          role="menuitem"
-                          onClick={() => setOpenMenuId(null)}
-                          className="flex h-10 w-full items-center rounded-sm px-3 text-body text-text-primary transition-colors hover:bg-background-secondary"
+                        <MoreHorizontalIcon className="size-5" />
+                      </button>
+
+                      {openMenuId === item.id && (
+                        <div
+                          role="menu"
+                          className="absolute end-0 top-full z-20 mt-1 w-44 rounded-md border border-border-default bg-surface-elevated p-1 shadow-lg"
                         >
-                          عرض في منتجاتي
-                        </Link>
-                      </div>
-                    )}
+                          <Link
+                            href="/merchant/products"
+                            role="menuitem"
+                            onClick={() => setOpenMenuId(null)}
+                            className="flex h-10 w-full items-center rounded-sm px-3 text-body text-text-primary transition-colors hover:bg-background-secondary"
+                          >
+                            عرض في منتجاتي
+                          </Link>
+                        </div>
+                      )}
+                    </div>
                   </div>
+
+                  {hasAvailFailed && (
+                    <p
+                      role="alert"
+                      className="text-body-sm text-status-unavailable"
+                    >
+                      ما تحدّث. حاول مرة ثانية
+                    </p>
+                  )}
                 </div>
               </div>
             );

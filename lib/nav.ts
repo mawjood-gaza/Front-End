@@ -159,6 +159,11 @@ export function getRouteTitle(
   const exact = routes.find((route) => route.href === pathname);
   if (exact) return exact.label;
 
+  if (pathname.startsWith("/merchant/products/")) {
+    if (pathname.endsWith("/edit")) return "تعديل المنتج";
+    return "تفاصيل المنتج";
+  }
+
   const nested = routes
     .filter((route) => route.href !== "/merchant" && route.href !== "/admin")
     .find((route) => pathname.startsWith(`${route.href}/`));

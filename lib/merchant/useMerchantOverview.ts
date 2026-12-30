@@ -10,6 +10,7 @@ import {
   asNonEmptyString,
   getRecentOfferEventLabel,
   mapOfferDto,
+  parseMockFailMode,
   useConfirmAvailability,
   useOffers,
   useUpdateOfferPrice,
@@ -179,6 +180,7 @@ export function useMerchantOverview() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const mockMode = parseOverviewMockMode(searchParams.get("mock"));
+  const mockFail = parseMockFailMode(searchParams.get("mockFail"));
 
   const [mockOverrides, setMockOverrides] = useState<
     Record<string, MockOverviewState>
@@ -285,6 +287,7 @@ export function useMerchantOverview() {
 
   const priceMutation = useUpdateOfferPrice({
     isMocked: Boolean(mockMode),
+    mockFail,
     onMockMutate: (offerId, priceNis) => {
       const snapshot = mockState;
       updateMockState((prev) => ({
@@ -324,6 +327,7 @@ export function useMerchantOverview() {
 
   const baseConfirmMutation = useConfirmAvailability({
     isMocked: Boolean(mockMode),
+    mockFail,
     onMockMutate: (offerId, availabilityStatus) => {
       const snapshot = mockState;
       if (availabilityStatus === "available") {

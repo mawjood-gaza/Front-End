@@ -253,18 +253,106 @@ export function createInitialProductsMockState(
 
   const histories: Record<string, OfferHistoryTimelineItem[]> = {
     "mock-p-1": [
-      { id: "h-1", kind: "availability", timestamp: daysAgo(5), availabilityStatus: "available", label: "تأكّد التوفر" },
-      { id: "h-2", kind: "price", timestamp: daysAgo(7), priceNis: 25, label: "السعر 25 شيكل" },
-      { id: "h-3", kind: "availability", timestamp: daysAgo(12), availabilityStatus: "available", label: "تأكّد التوفر" },
-      { id: "h-4", kind: "price", timestamp: daysAgo(15), priceNis: 28, label: "السعر 28 شيكل" },
-      { id: "h-5", kind: "availability", timestamp: daysAgo(19), availabilityStatus: "unavailable", label: "صار غير متوفر" },
-      { id: "h-6", kind: "availability", timestamp: daysAgo(24), availabilityStatus: "available", label: "تأكّد التوفر" },
-      { id: "h-7", kind: "price", timestamp: daysAgo(28), priceNis: 30, label: "السعر 30 شيكل" },
-      { id: "h-8", kind: "availability", timestamp: daysAgo(31), availabilityStatus: "available", label: "تأكّد التوفر" },
-      { id: "h-9", kind: "price", timestamp: daysAgo(35), priceNis: 32, label: "السعر 32 شيكل" },
-      { id: "h-10", kind: "availability", timestamp: daysAgo(40), availabilityStatus: "available", label: "تأكّد التوفر" },
-      { id: "h-11", kind: "price", timestamp: daysAgo(45), priceNis: 35, label: "السعر 35 شيكل" },
-      { id: "h-12", kind: "availability", timestamp: daysAgo(50), availabilityStatus: "available", label: "تأكّد التوفر" },
+      {
+        id: "h-1",
+        kind: "availability",
+        timestamp: daysAgo(5),
+        availabilityStatus: "available",
+        label: "تأكد التوفر",
+        sourceLabel: "تأكيد جماعي",
+      },
+      {
+        id: "h-2",
+        kind: "price",
+        timestamp: daysAgo(7),
+        priceNis: 25,
+        previousPriceNis: 28,
+        label: "السعر صار 25 شيكل",
+        sourceLabel: "تعديل من اللوحة",
+        mockDateTimeLabel: "19 ديسمبر، 1:10 م",
+      },
+      {
+        id: "h-3",
+        kind: "availability",
+        timestamp: daysAgo(12),
+        availabilityStatus: "available",
+        label: "رجع متوفر",
+        sourceLabel: "من صفحة منتجاتي",
+      },
+      {
+        id: "h-4",
+        kind: "price",
+        timestamp: daysAgo(15),
+        priceNis: 28,
+        previousPriceNis: 30,
+        label: "السعر صار 28 شيكل",
+        sourceLabel: "تعديل من اللوحة",
+      },
+      {
+        id: "h-5",
+        kind: "availability",
+        timestamp: daysAgo(19),
+        availabilityStatus: "unavailable",
+        label: "صار غير متوفر",
+        sourceLabel: "من درج المنتج",
+      },
+      {
+        id: "h-6",
+        kind: "availability",
+        timestamp: daysAgo(24),
+        availabilityStatus: "available",
+        label: "تأكد التوفر",
+        sourceLabel: "من صفحة منتجاتي",
+      },
+      {
+        id: "h-7",
+        kind: "price",
+        timestamp: daysAgo(28),
+        priceNis: 30,
+        previousPriceNis: 32,
+        label: "السعر صار 30 شيكل",
+        sourceLabel: "تعديل من اللوحة",
+      },
+      {
+        id: "h-8",
+        kind: "availability",
+        timestamp: daysAgo(31),
+        availabilityStatus: "available",
+        label: "تأكد التوفر",
+        sourceLabel: "من صفحة منتجاتي",
+      },
+      {
+        id: "h-9",
+        kind: "price",
+        timestamp: daysAgo(35),
+        priceNis: 32,
+        previousPriceNis: 35,
+        label: "السعر صار 32 شيكل",
+        sourceLabel: "تعديل من اللوحة",
+      },
+      {
+        id: "h-10",
+        kind: "availability",
+        timestamp: daysAgo(40),
+        availabilityStatus: "available",
+        label: "تأكد التوفر",
+        sourceLabel: "من صفحة منتجاتي",
+      },
+      {
+        id: "h-11",
+        kind: "price",
+        timestamp: daysAgo(45),
+        priceNis: 35,
+        label: "أول سعر 35 شيكل",
+        sourceLabel: "عند إضافة المنتج",
+      },
+      {
+        id: "h-12",
+        kind: "availability",
+        timestamp: daysAgo(50),
+        availabilityStatus: "available",
+        label: "عند إضافة المنتج",
+      },
     ],
   };
 
@@ -276,21 +364,70 @@ export function createInitialProductsMockState(
           kind: "availability",
           timestamp: item.lastConfirmedAt,
           availabilityStatus: item.availabilityStatus,
-          label:
-            item.availabilityStatus === "available"
-              ? "تأكّد التوفر"
-              : "صار غير متوفر",
+          label: "عند إضافة المنتج",
         },
         {
           id: `h-p-${item.id}`,
           kind: "price",
           timestamp: item.priceUpdatedAt ?? item.updatedAt,
           priceNis: item.priceNis,
-          label: `السعر ${item.priceNis} شيكل`,
+          label: `أول سعر ${item.priceNis} شيكل`,
+          sourceLabel: "عند إضافة المنتج",
         },
       ];
     }
   }
 
   return { items, histories };
+}
+
+export function createSpecialDetailMockOffer(
+  id: string,
+): { offer: MerchantOfferItem; history: OfferHistoryTimelineItem[] } | null {
+  const base = createInitialProductsMockState("1");
+  const now = Date.now();
+  const daysAgo = (d: number) => new Date(now - d * 86_400_000).toISOString();
+
+  if (id === "mock-1") {
+    return {
+      offer: base.items[0],
+      history: base.histories["mock-p-1"] ?? [],
+    };
+  }
+
+  if (id === "mock-hidden") {
+    const baseBuds = base.items[1];
+    return {
+      offer: {
+        ...baseBuds,
+        id: "mock-hidden",
+        visible: false,
+        hiddenByAdmin: true,
+        hiddenReason: "وصلت بلاغات إن السعر بالمتجر مختلف عن المعروض",
+        mockDecisionTimeLabel: "اليوم، 12:10 م",
+      },
+      history: base.histories[baseBuds.id] ?? [],
+    };
+  }
+
+  if (id === "mock-empty") {
+    return {
+      offer: {
+        ...base.items[2],
+        id: "mock-empty",
+        mockPriceLabel: "عند إضافة المنتج",
+        mockConfirmLabel: "عند إضافة المنتج",
+        createdAt: daysAgo(1),
+      },
+      history: [],
+    };
+  }
+
+  const found = base.items.find((item) => item.id === id);
+  if (!found) return null;
+
+  return {
+    offer: found,
+    history: base.histories[found.id] ?? [],
+  };
 }

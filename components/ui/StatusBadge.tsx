@@ -17,7 +17,8 @@ export type StatusBadgeVariant =
   | "interested"
   | "pending"
   | "approved"
-  | "rejected";
+  | "rejected"
+  | "hidden";
 
 type VariantConfig = {
   label: string;
@@ -70,6 +71,11 @@ const STATUS_BADGE_MAP: Record<StatusBadgeVariant, VariantConfig> = {
     label: "لم يُعتمد",
     classes: "bg-status-unavailable-surface text-status-unavailable",
     icon: <AlertIcon />,
+  },
+  hidden: {
+    label: "مخفي",
+    classes: "bg-status-unavailable-surface text-status-unavailable",
+    icon: <InfoIcon />,
   },
 };
 

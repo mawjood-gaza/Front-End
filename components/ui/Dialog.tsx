@@ -74,7 +74,9 @@ export function Dialog({
         {children}
 
         {actions && (
-          <div className="flex w-full items-center gap-2">{actions}</div>
+          <div className="flex w-full flex-col gap-2 md:flex-row md:items-center">
+            {actions}
+          </div>
         )}
       </div>
     </div>
