@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { AuthAlert } from "@/components/auth/AuthAlert";
 import {
   CheckCircleIcon,
@@ -30,6 +30,7 @@ import { TextField } from "@/components/ui/TextField";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api/client";
 import { getApiErrorMessage, getFieldErrors } from "@/lib/api/errors";
+import { useUnsavedChangesGuard } from "@/lib/hooks/useUnsavedChangesGuard";
 import type {
   CategoryAttributeField,
   CategoryTreeNode,
@@ -239,11 +240,6 @@ function EditProductContent({
 
   const [removeDialogOpen, setRemoveDialogOpen] = useState<boolean>(false);
 
-  const [leaveDialogOpen, setLeaveDialogOpen] = useState<boolean>(false);
-  const pendingLeaveActionRef = useRef<(() => void) | null>(null);
-  const bypassGuardRef = useRef<boolean>(false);
-  const pushedHistoryGuardRef = useRef<boolean>(false);
-
   const isDirty = useMemo(() => {
     if (customNameAr !== baseline.customNameAr) return true;
     if ((customBrand ?? "") !== baseline.customBrand) return true;
@@ -262,100 +258,10 @@ function EditProductContent({
     imageUrl,
   ]);
 
-  const isDirtyRef = useRef<boolean>(false);
-  useEffect(() => {
-    isDirtyRef.current = isDirty;
-  }, [isDirty]);
-
-  const requestLeaveWithGuard = useCallback((action: () => void) => {
-    if (!isDirtyRef.current || bypassGuardRef.current) {
-      action();
-      return;
-    }
-    pendingLeaveActionRef.current = action;
-    setLeaveDialogOpen(true);
-  }, []);
-
-  // beforeunload guard on refresh/tab close
-  useEffect(() => {
-    function handleBeforeUnload(e: BeforeUnloadEvent) {
-      if (!isDirtyRef.current || bypassGuardRef.current) return;
-      e.preventDefault();
-      e.returnValue = "";
-    }
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, []);
-
-  // Intercept sidebar / header internal links while form is dirty
-  useEffect(() => {
-    function handleDocumentClickCapture(e: MouseEvent) {
-      if (!isDirtyRef.current || bypassGuardRef.current) return;
-      if (e.defaultPrevented || e.button !== 0) return;
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-
-      const target = e.target as HTMLElement | null;
-      const anchor = target?.closest("a[href]") as HTMLAnchorElement | null;
-      if (!anchor) return;
-      if (anchor.target === "_blank" || anchor.hasAttribute("download")) return;
-
-      const rawHref = anchor.getAttribute("href") ?? "";
-      if (!rawHref || rawHref.startsWith("#")) return;
-
-      let resolved: URL;
-      try {
-        resolved = new URL(anchor.href, window.location.origin);
-      } catch {
-        return;
-      }
-
-      if (resolved.origin !== window.location.origin) return;
-      if (resolved.pathname === window.location.pathname) return;
-
-      e.preventDefault();
-      e.stopPropagation();
-
-      const dest = `${resolved.pathname}${resolved.search}${resolved.hash}`;
-      requestLeaveWithGuard(() => {
-        bypassGuardRef.current = true;
-        router.push(dest);
-      });
-    }
-
-    document.addEventListener("click", handleDocumentClickCapture, true);
-    return () =>
-      document.removeEventListener("click", handleDocumentClickCapture, true);
-  }, [requestLeaveWithGuard, router]);
-
-  // Browser back button interception while dirty
-  useEffect(() => {
-    if (isDirty && !pushedHistoryGuardRef.current) {
-      window.history.pushState(
-        { mawjoodEditGuard: true },
-        "",
-        window.location.href,
-      );
-      pushedHistoryGuardRef.current = true;
-    }
-
-    function handlePopState() {
-      if (!isDirtyRef.current || bypassGuardRef.current) {
-        return;
-      }
-      window.history.pushState(
-        { mawjoodEditGuard: true },
-        "",
-        window.location.href,
-      );
-      requestLeaveWithGuard(() => {
-        bypassGuardRef.current = true;
-        router.push(backToListHref);
-      });
-    }
-
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, [backToListHref, isDirty, requestLeaveWithGuard, router]);
+  const guard = useUnsavedChangesGuard({
+    isDirty,
+    fallbackBackHref: backToListHref,
+  });
 
   const historyQuery = useOfferHistory(
     offer.id,
@@ -642,7 +548,7 @@ function EditProductContent({
   async function handleRemoveOffer() {
     try {
       await deleteOfferMutation.mutateAsync({ offerId: offer.id });
-      bypassGuardRef.current = true;
+      guard.allowBypass();
       setRemoveDialogOpen(false);
       toast.success("انشال المنتج من متجرك.");
       router.push(backToListHref);
@@ -699,8 +605,7 @@ function EditProductContent({
         <button
           type="button"
           onClick={() =>
-            requestLeaveWithGuard(() => {
-              bypassGuardRef.current = true;
+            guard.requestLeave(() => {
               router.push(backToListHref);
             })
           }
@@ -1173,11 +1078,8 @@ function EditProductContent({
 
       {/* Leave Without Saving Dialog (edLeave) */}
       <Dialog
-        open={leaveDialogOpen}
-        onClose={() => {
-          setLeaveDialogOpen(false);
-          pendingLeaveActionRef.current = null;
-        }}
+        open={guard.leaveDialogOpen}
+        onClose={guard.cancelLeave}
         title="بدك تطلع بدون حفظ؟"
         description="تعديلاتك على هالمنتج رح تضيع."
         maxWidthClassName="md:max-w-[480px]"
@@ -1186,12 +1088,7 @@ function EditProductContent({
             <Button
               type="button"
               variant="outline"
-              onClick={() => {
-                setLeaveDialogOpen(false);
-                const action = pendingLeaveActionRef.current;
-                pendingLeaveActionRef.current = null;
-                action?.();
-              }}
+              onClick={guard.confirmLeave}
               className="w-full md:flex-1"
             >
               خروج بدون حفظ
@@ -1199,10 +1096,7 @@ function EditProductContent({
             <Button
               type="button"
               variant="primary"
-              onClick={() => {
-                setLeaveDialogOpen(false);
-                pendingLeaveActionRef.current = null;
-              }}
+              onClick={guard.cancelLeave}
               className="w-full md:flex-1"
             >
               كمّل التعديل

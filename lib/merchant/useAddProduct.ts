@@ -496,13 +496,16 @@ function uploadProductFileWithProgress(
 export function useProductImageUpload(
   isMocked: boolean,
   options?: {
-    purpose?: "CUSTOM_ITEM_IMAGE" | "OFFER_IMAGE";
+    purpose?: "CUSTOM_ITEM_IMAGE" | "OFFER_IMAGE" | "STORE_LOGO";
     mockFailUpload?: boolean;
+    invalidTypeMessage?: string;
     uploadFailedMessage?: string;
   },
 ) {
   const purpose = options?.purpose ?? "CUSTOM_ITEM_IMAGE";
   const mockFailUpload = Boolean(options?.mockFailUpload);
+  const invalidTypeMessage =
+    options?.invalidTypeMessage ?? "نوع الملف مش مدعوم. ارفع JPG أو PNG.";
   const uploadFailedMessage =
     options?.uploadFailedMessage ??
     "تعذر رفع الصورة. افحص الإنترنت وجرّب مرة ثانية.";
@@ -528,7 +531,7 @@ export function useProductImageUpload(
     );
 
     if (!validExt && !validMime) {
-      setUploadError("نوع الملف مش مدعوم. ارفع JPG أو PNG.");
+      setUploadError(invalidTypeMessage);
       return null;
     }
 
