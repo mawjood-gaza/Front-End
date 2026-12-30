@@ -14,6 +14,7 @@ import {
 } from "@/components/icons/MawjoodIcons";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { logoutAndRedirect } from "@/lib/api/logout";
+import { useAdminPendingStoreCount } from "@/lib/admin/storeApplications";
 import { useOverlayDialog } from "@/lib/hooks/useOverlayDialog";
 import { adminShellMock, type AdminBadgeKey } from "@/lib/mock/shell";
 import { adminNavGroups, type NavItem } from "@/lib/nav";
@@ -107,6 +108,7 @@ function AdminSidebarContent({
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const pendingStoresCount = useAdminPendingStoreCount();
 
   const handleLogout = () => {
     onNavigate?.();
@@ -180,20 +182,24 @@ function AdminSidebarContent({
                 </span>
               </div>
             )}
-            {group.items.map((item) => (
-              <AdminNavLink
-                key={item.href}
-                item={item}
-                active={isRouteActive(pathname, item.href)}
-                collapsed={collapsed}
-                badge={
-                  item.badgeKey
+            {group.items.map((item) => {
+              const badgeValue =
+                item.badgeKey === "storeRequests"
+                  ? (pendingStoresCount ?? adminShellMock.badges.storeRequests)
+                  : item.badgeKey
                     ? adminShellMock.badges[item.badgeKey]
-                    : undefined
-                }
-                onNavigate={onNavigate}
-              />
-            ))}
+                    : undefined;
+              return (
+                <AdminNavLink
+                  key={item.href}
+                  item={item}
+                  active={isRouteActive(pathname, item.href)}
+                  collapsed={collapsed}
+                  badge={badgeValue}
+                  onNavigate={onNavigate}
+                />
+              );
+            })}
           </div>
         ))}
       </nav>

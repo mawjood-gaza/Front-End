@@ -88,8 +88,9 @@ export function proxy(request: NextRequest) {
 
   const isDevMockAccess =
     process.env.NODE_ENV !== "production" &&
-    request.nextUrl.searchParams.has("mockState") &&
-    isMerchantRoute;
+    ((isMerchantRoute && request.nextUrl.searchParams.has("mockState")) ||
+      (pathname.startsWith("/admin/store-applications") &&
+        request.nextUrl.searchParams.get("mock") === "1"));
 
   if (isMerchantRoute || isAdminRoute) {
     if (isDevMockAccess) {

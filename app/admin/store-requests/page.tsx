@@ -1,5 +1,5 @@
-import { PlaceholderPage } from "@/components/layout/PlaceholderPage";
+import { redirect } from "next/navigation";
 
-export default function AdminStoreRequestsPage() {
-  return <PlaceholderPage title="طلبات المتاجر" />;
+export default function AdminStoreRequestsRedirectPage() {
+  redirect("/admin/store-applications");
 }

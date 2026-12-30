@@ -87,7 +87,7 @@ export const adminNavGroups: AdminNavGroup[] = [
     items: [
       {
         label: "طلبات المتاجر",
-        href: "/admin/store-requests",
+        href: "/admin/store-applications",
         icon: "store",
         badgeKey: "storeRequests",
       },
