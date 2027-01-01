@@ -138,6 +138,36 @@ export function formatArabicTodayYesterdayTime(iso: unknown): string {
 }
 
 /**
+ * Notification rows, by Gaza calendar day: "اليوم 11:05" (24h), "أمس",
+ * "قبل يومين", then the date: "25 ديسمبر".
+ */
+export function formatArabicNotificationTime(iso: unknown): string {
+  if (typeof iso !== "string" || !iso.trim()) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const dayOf = (d: Date) => Date.parse(`${getGazaDateKey(d)}T00:00:00Z`);
+  const diffDays = Math.round((dayOf(new Date()) - dayOf(date)) / 86_400_000);
+
+  if (diffDays <= 0) {
+    const time = new Intl.DateTimeFormat("ar-u-nu-latn", {
+      timeZone: "Asia/Gaza",
+      hour: "numeric",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(date);
+    return `اليوم ${time}`;
+  }
+  if (diffDays === 1) return "أمس";
+  if (diffDays === 2) return "قبل يومين";
+  return new Intl.DateTimeFormat("ar-u-nu-latn", {
+    timeZone: "Asia/Gaza",
+    day: "numeric",
+    month: "long",
+  }).format(date);
+}
+
+/**
  * Formats recent offer event timestamps:
  * < 60 mins -> "قبل 15 دقيقة", same day -> "اليوم", yesterday -> "أمس", older -> "قبل يومين".
  */

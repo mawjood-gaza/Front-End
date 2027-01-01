@@ -15,6 +15,7 @@ import {
 import { logoutAndRedirect } from "@/lib/api/logout";
 import { useOverlayDialog } from "@/lib/hooks/useOverlayDialog";
 import { useMerchantShellCounts } from "@/lib/merchant/useMerchantOverview";
+import { useUnreadNotificationsCount } from "@/lib/merchant/useNotifications";
 import type { MerchantBadgeKey } from "@/lib/mock/shell";
 import {
   merchantBottomNav,
@@ -149,12 +150,13 @@ function MerchantSidebarContent({
   const queryClient = useQueryClient();
   const counts = useMerchantShellCounts(!isLocked);
 
-  const badgeMap: Partial<Record<MerchantBadgeKey, number>> = counts
-    ? {
-        myProducts: counts.needsConfirmation,
-        opportunities: counts.newOpportunities,
-      }
-    : {};
+  const unreadNotifications = useUnreadNotificationsCount();
+
+  const badgeMap: Partial<Record<MerchantBadgeKey, number>> = {
+    myProducts: counts?.needsConfirmation,
+    opportunities: counts?.newOpportunities,
+    notifications: unreadNotifications,
+  };
 
   return (
     <>
@@ -231,6 +233,7 @@ function MerchantSidebarContent({
             item={item}
             active={isRouteActive(pathname, item.href)}
             collapsed={collapsed}
+            badge={item.badgeKey ? badgeMap[item.badgeKey] : undefined}
             onNavigate={onNavigate}
           />
         ))}

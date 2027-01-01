@@ -49,7 +49,12 @@ export const merchantPrimaryNav: NavItem<MerchantBadgeKey>[] = [
 ];
 
 export const merchantBottomNav: NavItem<MerchantBadgeKey>[] = [
-  { label: "الإشعارات", href: "/merchant/notifications", icon: "bell" },
+  {
+    label: "الإشعارات",
+    href: "/merchant/notifications",
+    icon: "bell",
+    badgeKey: "notifications",
+  },
   { label: "إعدادات الحساب", href: "/merchant/settings", icon: "settings" },
 ];
 
@@ -186,6 +191,10 @@ export function getRouteTitle(
 
   if (pathname.startsWith("/merchant/import/") && pathname.endsWith("/review")) {
     return "مراجعة الاستيراد";
+  }
+
+  if (pathname.startsWith("/merchant/notifications/clarifications/")) {
+    return "طلب توضيح";
   }
 
   const nested = routes

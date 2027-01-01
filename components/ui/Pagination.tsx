@@ -20,6 +20,7 @@ export function Pagination({
   itemsOnPage,
   total,
   hasNext = false,
+  itemLabel = "منتج",
   onChange,
 }: {
   page: number;
@@ -27,6 +28,7 @@ export function Pagination({
   itemsOnPage: number;
   total: number;
   hasNext?: boolean;
+  itemLabel?: string;
   onChange: (page: number) => void;
 }) {
   if (total <= 0) return null;
@@ -38,7 +40,7 @@ export function Pagination({
   return (
     <div className="flex flex-col items-center justify-between gap-3 pt-1 sm:flex-row">
       <p className="text-body-sm text-text-secondary">
-        {rangeStart} إلى {rangeEnd} من {total} منتج
+        {rangeStart} إلى {rangeEnd} من {total} {itemLabel}
       </p>
 
       {totalPages > 1 && (

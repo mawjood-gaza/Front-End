@@ -18,7 +18,7 @@ import { apiGet } from "@/lib/api/client";
 import { logoutAndRedirect } from "@/lib/api/logout";
 import { useMe } from "@/lib/hooks/useMe";
 import { resolveImportStep } from "@/lib/merchant/importMock";
-import { useMerchantShellCounts } from "@/lib/merchant/useMerchantOverview";
+import { useUnreadNotificationsCount } from "@/lib/merchant/useNotifications";
 import { useStoreAccess } from "@/lib/merchant/useStoreAccess";
 import { merchantShellMock } from "@/lib/mock/shell";
 import { getRouteTitle, merchantAllRoutes } from "@/lib/nav";
@@ -34,12 +34,7 @@ export function MerchantHeader({
   const queryClient = useQueryClient();
   const { store, isMocked } = useStoreAccess();
   const { data: me } = useMe(!isMocked);
-  const counts = useMerchantShellCounts(!isLocked);
-  const hasUnreadNotifications = counts
-    ? counts.unreadNotifications > 0
-    : isMocked
-      ? merchantShellMock.hasUnreadNotifications
-      : false;
+  const unreadNotifications = useUnreadNotificationsCount({ poll: true }) ?? 0;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -126,12 +121,16 @@ export function MerchantHeader({
 
       <Link
         href="/merchant/notifications"
-        aria-label="الإشعارات"
+        aria-label={
+          unreadNotifications > 0
+            ? `الإشعارات، ${unreadNotifications} غير مقروء`
+            : "الإشعارات"
+        }
         title="الإشعارات"
         className="relative inline-flex size-[44px] shrink-0 items-center justify-center rounded-md border border-border-default bg-surface-default text-text-primary transition-colors hover:bg-background-secondary"
       >
         <BellIcon />
-        {hasUnreadNotifications && (
+        {unreadNotifications > 0 && (
           <span className="absolute start-[10px] top-[8px] size-[9px] rounded-full bg-status-unavailable" />
         )}
       </Link>

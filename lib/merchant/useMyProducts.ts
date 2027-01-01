@@ -139,7 +139,16 @@ export function useMyProducts() {
     [urlQuery],
   );
 
-  const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
+  // ?offer=<id> opens that product's drawer (links from notifications).
+  const offerParam = searchParams.get("offer");
+  const [selectedOfferId, setSelectedOfferId] = useState<string | null>(
+    offerParam,
+  );
+  const [seenOfferParam, setSeenOfferParam] = useState(offerParam);
+  if (offerParam !== seenOfferParam) {
+    setSeenOfferParam(offerParam);
+    if (offerParam) setSelectedOfferId(offerParam);
+  }
   const [selectedIdMap, setSelectedIdMap] = useState<Record<string, boolean>>(
     {},
   );
@@ -524,7 +533,8 @@ export function useMyProducts() {
 
   const closeDrawer = useCallback(() => {
     setSelectedOfferId(null);
-  }, []);
+    if (offerParam) updateUrlParams({ offer: null });
+  }, [offerParam, updateUrlParams]);
 
   const loadMoreHistory = useCallback(() => {
     setHistoryLimit((prev) => prev + 10);

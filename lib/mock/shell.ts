@@ -1,4 +1,4 @@
-export type MerchantBadgeKey = "myProducts" | "opportunities";
+export type MerchantBadgeKey = "myProducts" | "opportunities" | "notifications";
 
 export type AdminBadgeKey =
   | "storeRequests"
@@ -12,7 +12,6 @@ export type MerchantShellData = {
   storeName: string;
   area: string;
   storeAvatar: string;
-  hasUnreadNotifications: boolean;
   badges: Record<MerchantBadgeKey, number>;
 };
 
@@ -26,10 +25,10 @@ export const merchantShellMock: MerchantShellData = {
   storeName: "متجر الرمال",
   area: "الرمال، غزة",
   storeAvatar: "/images/store-avatar.png",
-  hasUnreadNotifications: true,
   badges: {
     myProducts: 3,
     opportunities: 2,
+    notifications: 3,
   },
 };
 
