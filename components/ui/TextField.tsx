@@ -7,6 +7,8 @@ export type TextFieldProps = Omit<
   label?: string;
   helperText?: string;
   error?: string;
+  /** Yellow outline for a value that needs a second look. An error wins over it. */
+  warning?: string;
   startIcon?: ReactNode;
   endIcon?: ReactNode;
   containerClassName?: string;
@@ -16,6 +18,7 @@ export function TextField({
   label,
   helperText,
   error,
+  warning,
   required,
   disabled = false,
   startIcon,
@@ -29,13 +32,16 @@ export function TextField({
   const inputId = id ?? generatedId;
   const feedbackId = `${inputId}-feedback`;
   const hasError = Boolean(error && error.trim().length > 0);
-  const showFeedback = hasError || Boolean(helperText);
+  const hasWarning = !hasError && Boolean(warning);
+  const showFeedback = hasError || hasWarning || Boolean(helperText);
 
   const boxClasses = disabled
     ? "bg-action-disabled border border-border-default text-text-disabled cursor-not-allowed"
     : hasError
       ? "bg-surface-field border-2 border-status-unavailable"
-      : "bg-surface-field border border-border-default focus-within:border-2 focus-within:border-border-focused";
+      : hasWarning
+        ? "bg-surface-field border-2 border-status-outdated"
+        : "bg-surface-field border border-border-default focus-within:border-2 focus-within:border-border-focused";
 
   return (
     <div className={`flex w-full flex-col gap-2 ${containerClassName}`}>
@@ -91,10 +97,14 @@ export function TextField({
         <p
           id={feedbackId}
           className={`text-start text-body-sm ${
-            hasError ? "text-status-unavailable" : "text-text-secondary"
+            hasError
+              ? "text-status-unavailable"
+              : hasWarning
+                ? "text-status-outdated"
+                : "text-text-secondary"
           }`}
         >
-          {hasError ? error : helperText}
+          {hasError ? error : hasWarning ? warning : helperText}
         </p>
       )}
     </div>

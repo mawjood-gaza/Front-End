@@ -184,6 +184,10 @@ export function getRouteTitle(
     return "تفاصيل المنتج";
   }
 
+  if (pathname.startsWith("/merchant/import/") && pathname.endsWith("/review")) {
+    return "مراجعة الاستيراد";
+  }
+
   const nested = routes
     .filter((route) => route.href !== "/merchant" && route.href !== "/admin")
     .find((route) => pathname.startsWith(`${route.href}/`));

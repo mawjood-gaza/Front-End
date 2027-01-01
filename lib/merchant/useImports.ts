@@ -1,15 +1,46 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ApiError, apiGet, apiPost } from "@/lib/api/client";
+import {
+  ApiError,
+  apiDelete,
+  apiGet,
+  apiGetAllPages,
+  apiGetList,
+  apiPatch,
+  apiPost,
+} from "@/lib/api/client";
 import { useMe } from "@/lib/hooks/useMe";
+import {
+  DRAFTS_PAGE_SIZE,
+  mapImportDraft,
+  type DraftTab,
+  type ImportDraft,
+  type ImportDraftDto,
+  type ImportDraftPatch,
+  type ImportDraftStatus,
+} from "@/lib/merchant/importDrafts";
 import type {
   ImportStatus,
   ImportType,
   MerchantImportDto,
 } from "@/lib/merchant/importHelpers";
 import { getMockImport, startMockProcessing } from "@/lib/merchant/importMock";
+import type { PublishApi, PublishResponse } from "@/lib/merchant/importPublish";
+import {
+  deleteMockDraft,
+  getMockReviewImport,
+  listMockDrafts,
+  patchMockDraft,
+  publishMockDrafts,
+  type ReviewMockScenario,
+} from "@/lib/merchant/importReviewMock";
 
 const POLL_INTERVAL_MS = 3_000;
 const POLL_LIMIT_MS = 3 * 60_000;
@@ -100,15 +131,20 @@ export function isImportProcessing(status: ImportStatus | undefined): boolean {
   return status === "uploaded" || status === "processing";
 }
 
-export function useImportStatus(id: string, isMocked: boolean) {
+export function useImportStatus(
+  id: string,
+  isMocked: boolean,
+  reviewMock: ReviewMockScenario | null = null,
+) {
   const { data: me, isLoading: meLoading } = useMe(!isMocked);
   const userId = me?.id;
   const [timedOut, setTimedOut] = useState(false);
 
   const query = useQuery<ImportView>({
-    queryKey: importKey(id),
+    queryKey: reviewMock ? [...importKey(id), reviewMock] : importKey(id),
     enabled: isMocked || !meLoading,
     queryFn: async () => {
+      if (reviewMock) return { ...getMockReviewImport(reviewMock, id), fileName: null };
       if (isMocked) return getMockImport(id);
       const data = await apiGet<MerchantImportDto>(
         `/merchant/imports/${encodeURIComponent(id)}`,
@@ -212,4 +248,155 @@ export function useApplyColumnMapping(id: string, isMocked: boolean) {
       }
     },
   });
+}
+
+// ---------------------------------------------------------------------------
+// Drafts of one import (review page)
+// ---------------------------------------------------------------------------
+
+const draftsPath = (importId: string) =>
+  `/merchant/imports/${encodeURIComponent(importId)}/drafts`;
+const draftPath = (importId: string, draftId: string) =>
+  `${draftsPath(importId)}/${encodeURIComponent(draftId)}`;
+
+/** Counts, drafts and the saved-imports list all change together. */
+export function invalidateImports(queryClient: QueryClient) {
+  return queryClient.invalidateQueries({ queryKey: ["merchant", "imports"] });
+}
+
+/** Every draft with a status (or all of them), 50 per request. */
+export async function fetchAllDrafts(
+  importId: string,
+  mock: ReviewMockScenario | null,
+  status?: ImportDraftStatus,
+  signal?: AbortSignal,
+): Promise<ImportDraft[]> {
+  const dtos = mock
+    ? await listMockDrafts(mock, status)
+    : (
+        await apiGetAllPages<ImportDraftDto>(draftsPath(importId), {
+          query: { status },
+          signal,
+        })
+      ).data;
+  return dtos.map(mapImportDraft);
+}
+
+type DraftsPage = { items: ImportDraft[]; total: number };
+
+function slicePage(drafts: ImportDraft[], page: number): DraftsPage {
+  const start = (page - 1) * DRAFTS_PAGE_SIZE;
+  return { items: drafts.slice(start, start + DRAFTS_PAGE_SIZE), total: drafts.length };
+}
+
+/**
+ * One page of a tab. The server cannot exclude published drafts from "all", so
+ * once some are published that tab reads every draft and pages them here.
+ */
+export function useImportDrafts({
+  importId,
+  tab,
+  page,
+  hasPublished,
+  enabled,
+  mock,
+}: {
+  importId: string;
+  tab: DraftTab;
+  page: number;
+  hasPublished: boolean;
+  enabled: boolean;
+  mock: ReviewMockScenario | null;
+}) {
+  const status = tab === "all" ? undefined : tab;
+  const pagesHere = Boolean(mock) || (tab === "all" && hasPublished);
+  const baseKey = ["merchant", "imports", "drafts", importId, mock ?? "live", tab] as const;
+
+  const serverPage = useQuery<DraftsPage>({
+    queryKey: [...baseKey, page],
+    enabled: enabled && !pagesHere,
+    placeholderData: (previous, query) =>
+      query?.queryKey[3] === importId && query.queryKey[5] === tab ? previous : undefined,
+    queryFn: async () => {
+      const res = await apiGetList<ImportDraftDto>(draftsPath(importId), {
+        query: { status, page, limit: DRAFTS_PAGE_SIZE },
+      });
+      return { items: res.data.map(mapImportDraft), total: res.meta.total };
+    },
+  });
+
+  const openDrafts = useQuery<ImportDraft[]>({
+    queryKey: [...baseKey, "open"],
+    enabled: enabled && pagesHere,
+    queryFn: async ({ signal }) =>
+      (await fetchAllDrafts(importId, mock, status, signal)).filter(
+        (draft) => draft.status !== "published",
+      ),
+  });
+
+  const query = pagesHere ? openDrafts : serverPage;
+  return {
+    data: pagesHere
+      ? openDrafts.data && slicePage(openDrafts.data, page)
+      : serverPage.data,
+    isPlaceholderData: !pagesHere && serverPage.isPlaceholderData,
+    error: query.error,
+    refetch: () => void query.refetch(),
+  };
+}
+
+async function patchDraft(
+  importId: string,
+  mock: ReviewMockScenario | null,
+  draftId: string,
+  patch: ImportDraftPatch,
+): Promise<ImportDraft> {
+  return mapImportDraft(
+    mock
+      ? await patchMockDraft(mock, draftId, patch)
+      : await apiPatch<ImportDraftDto>(draftPath(importId, draftId), patch),
+  );
+}
+
+export function useUpdateDraft(importId: string, mock: ReviewMockScenario | null) {
+  const queryClient = useQueryClient();
+  return useMutation<ImportDraft, ApiError, { draftId: string; patch: ImportDraftPatch }>({
+    networkMode: "always",
+    mutationFn: ({ draftId, patch }) => patchDraft(importId, mock, draftId, patch),
+    // Also after an error: a 404 or 409 means this list is out of date.
+    onSettled: () => void invalidateImports(queryClient),
+  });
+}
+
+export function useDeleteDraft(importId: string, mock: ReviewMockScenario | null) {
+  const queryClient = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    networkMode: "always",
+    mutationFn: async (draftId) => {
+      if (mock) await deleteMockDraft(mock, draftId);
+      else await apiDelete(draftPath(importId, draftId));
+    },
+    onSettled: () => void invalidateImports(queryClient),
+  });
+}
+
+/** The server calls behind lib/merchant/importPublish.ts. */
+export function createPublishApi(
+  importId: string,
+  mock: ReviewMockScenario | null,
+): PublishApi {
+  return {
+    markAvailable: (draftId) =>
+      patchDraft(importId, mock, draftId, { availability_status: "available" }),
+    publish: (draftIds, idempotencyKey) =>
+      mock
+        ? publishMockDrafts(mock, draftIds)
+        : apiPost<PublishResponse>(
+            `/merchant/imports/${encodeURIComponent(importId)}/publish`,
+            { draft_ids: draftIds },
+            { headers: { "Idempotency-Key": idempotencyKey } },
+          ),
+    listPublishedIds: async () =>
+      new Set((await fetchAllDrafts(importId, mock, "published")).map((d) => d.id)),
+  };
 }

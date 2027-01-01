@@ -34,7 +34,7 @@ type SignedUploadDto = components["schemas"]["SignedUploadResponseDto"];
 const ALLOWED_PRODUCT_IMAGE_MIME = ["image/jpeg", "image/png"] as const;
 const MAX_PRODUCT_IMAGE_BYTES = 5 * 1024 * 1024;
 
-const ATTRIBUTE_LABEL_MAP: Record<string, string> = {
+export const ATTRIBUTE_LABEL_MAP: Record<string, string> = {
   wattage: "القدرة",
   power: "القدرة",
   port: "المنفذ",
@@ -95,7 +95,7 @@ function mapCategoryNode(dto: CategoryResponseDto): CategoryTreeNode {
   };
 }
 
-function buildCategoryPathLookup(
+export function buildCategoryPathLookup(
   tree: CategoryTreeNode[],
 ): Map<string, string> {
   const map = new Map<string, string>();

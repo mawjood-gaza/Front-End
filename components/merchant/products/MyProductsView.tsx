@@ -23,7 +23,9 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadErrorState } from "@/components/ui/LoadErrorState";
+import { Pagination } from "@/components/ui/Pagination";
 import { Select } from "@/components/ui/Select";
+import { SelectionCheckbox } from "@/components/ui/SelectionCheckbox";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SpecLine } from "@/components/ui/SpecLine";
 import { Spinner } from "@/components/ui/Spinner";
@@ -36,6 +38,7 @@ import {
   THead,
   TRow,
 } from "@/components/ui/Table";
+import { TabStrip, type TabStripItem } from "@/components/ui/TabStrip";
 import { useToast } from "@/components/ui/Toast";
 import {
   formatArabicAgo,
@@ -87,53 +90,6 @@ type FloatingMenuState = {
   startX: number;
   isRtl: boolean;
 } | null;
-
-function SelectionCheckbox({
-  checked,
-  indeterminate = false,
-  ariaLabel,
-  onChange,
-}: {
-  checked: boolean;
-  indeterminate?: boolean;
-  ariaLabel: string;
-  onChange: () => void;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (inputRef.current) {
-      inputRef.current.indeterminate = indeterminate;
-    }
-  }, [indeterminate]);
-
-  return (
-    <label className="inline-flex size-10 cursor-pointer items-center justify-center rounded-sm">
-      <input
-        ref={inputRef}
-        type="checkbox"
-        checked={checked}
-        aria-label={ariaLabel}
-        onChange={onChange}
-        className="peer sr-only"
-      />
-      <span
-        aria-hidden="true"
-        className={`flex size-5 items-center justify-center rounded-sm border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-border-focused peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background-primary ${
-          checked || indeterminate
-            ? "border-action-primary bg-action-primary text-action-on-primary"
-            : "border-border-strong bg-surface-field text-action-on-primary"
-        }`}
-      >
-        {indeterminate ? (
-          <span className="h-0.5 w-2.5 rounded-full bg-current" />
-        ) : (
-          checked && <CheckIcon className="size-3.5" />
-        )}
-      </span>
-    </label>
-  );
-}
 
 export function MyProductsView() {
   const searchParams = useSearchParams();
@@ -247,11 +203,7 @@ export function MyProductsView() {
     }
   }
 
-  const tabs: Array<{
-    key: ProductsTab;
-    label: string;
-    count?: number;
-  }> = [
+  const tabs: TabStripItem<ProductsTab>[] = [
     { key: "all", label: "الكل", count: state.tabCounts?.all },
     {
       key: "needs_confirmation",
@@ -297,10 +249,6 @@ export function MyProductsView() {
     (state.sort !== "oldest_confirmation" ? 1 : 0);
 
   const totalItems = state.meta.total;
-  const totalPages = Math.max(1, Math.ceil(totalItems / state.pageLimit));
-  const rangeStart =
-    state.items.length === 0 ? 0 : (state.page - 1) * state.pageLimit + 1;
-  const rangeEnd = rangeStart === 0 ? 0 : rangeStart + state.items.length - 1;
   const overallStoreTotal = state.tabCounts?.all ?? totalItems;
 
   return (
@@ -353,43 +301,12 @@ export function MyProductsView() {
       ) : (
         <>
           {/* Tabs Strip */}
-          <div
-            role="tablist"
-            aria-label="تصنيف المنتجات حسب الحالة"
-            className="scrollbar-none flex w-full items-center gap-1 overflow-x-auto border-b border-border-subtle"
-          >
-            {tabs.map((tabItem) => {
-              const active = state.tab === tabItem.key;
-              return (
-                <button
-                  key={tabItem.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => state.setTab(tabItem.key)}
-                  className={`relative inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 px-3.5 text-label whitespace-nowrap transition-colors ${
-                    active
-                      ? "text-text-primary"
-                      : "text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  <span>{tabItem.label}</span>
-                  {typeof tabItem.count === "number" && (
-                    <span
-                      className={
-                        active ? "text-text-primary" : "text-text-secondary"
-                      }
-                    >
-                      {tabItem.count}
-                    </span>
-                  )}
-                  {active && (
-                    <span className="absolute inset-x-0 bottom-0 h-0.5 bg-action-primary" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <TabStrip
+            tabs={tabs}
+            active={state.tab}
+            ariaLabel="تصنيف المنتجات حسب الحالة"
+            onChange={state.setTab}
+          />
 
           {/* Search & Filters */}
           <div className="flex flex-col gap-3">
@@ -1195,59 +1112,14 @@ export function MyProductsView() {
               </div>
 
               {/* Pagination */}
-              {totalItems > 0 && (
-                <div className="flex flex-col items-center justify-between gap-3 pt-1 sm:flex-row">
-                  <p className="text-body-sm text-text-secondary">
-                    {rangeStart} إلى {rangeEnd} من {totalItems} منتج
-                  </p>
-
-                  {totalPages > 1 && (
-                    <nav
-                      aria-label="ترقيم الصفحات"
-                      className="flex flex-wrap items-center gap-1.5"
-                    >
-                      <button
-                        type="button"
-                        disabled={state.page <= 1}
-                        onClick={() => state.setPage(state.page - 1)}
-                        className="inline-flex h-10 cursor-pointer items-center justify-center rounded-md border border-border-default bg-surface-default px-3 text-label text-text-primary transition-colors hover:bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        السابق
-                      </button>
-
-                      {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                        (pageNum) => {
-                          const isCurrent = pageNum === state.page;
-                          return (
-                            <button
-                              key={pageNum}
-                              type="button"
-                              aria-current={isCurrent ? "page" : undefined}
-                              onClick={() => state.setPage(pageNum)}
-                              className={`inline-flex size-10 cursor-pointer items-center justify-center rounded-md text-label transition-colors ${
-                                isCurrent
-                                  ? "bg-surface-elevated border border-border-strong text-text-primary"
-                                  : "text-text-secondary hover:bg-surface-elevated hover:text-text-primary"
-                              }`}
-                            >
-                              {pageNum}
-                            </button>
-                          );
-                        },
-                      )}
-
-                      <button
-                        type="button"
-                        disabled={state.page >= totalPages && !state.meta.has_next}
-                        onClick={() => state.setPage(state.page + 1)}
-                        className="inline-flex h-10 cursor-pointer items-center justify-center rounded-md border border-border-default bg-surface-default px-3 text-label text-text-primary transition-colors hover:bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        التالي
-                      </button>
-                    </nav>
-                  )}
-                </div>
-              )}
+              <Pagination
+                page={state.page}
+                pageSize={state.pageLimit}
+                itemsOnPage={state.items.length}
+                total={totalItems}
+                hasNext={state.meta.has_next}
+                onChange={state.setPage}
+              />
             </>
           )}
         </>
