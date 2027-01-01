@@ -1,5 +1,13 @@
-import { PlaceholderPage } from "@/components/layout/PlaceholderPage";
+import { Suspense } from "react";
+import { ImportView } from "@/components/merchant/import/ImportView";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 export default function MerchantImportPage() {
-  return <PlaceholderPage title="استيراد المنتجات" />;
+  return (
+    <Suspense
+      fallback={<Skeleton className="mx-auto h-80 w-full max-w-[880px]" />}
+    >
+      <ImportView />
+    </Suspense>
+  );
 }

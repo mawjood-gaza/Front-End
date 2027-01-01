@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BellIcon,
@@ -17,6 +17,7 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { apiGet } from "@/lib/api/client";
 import { logoutAndRedirect } from "@/lib/api/logout";
 import { useMe } from "@/lib/hooks/useMe";
+import { resolveImportStep } from "@/lib/merchant/importMock";
 import { useMerchantShellCounts } from "@/lib/merchant/useMerchantOverview";
 import { useStoreAccess } from "@/lib/merchant/useStoreAccess";
 import { merchantShellMock } from "@/lib/mock/shell";
@@ -28,6 +29,7 @@ export function MerchantHeader({
   isLocked?: boolean;
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { store, isMocked } = useStoreAccess();
@@ -48,7 +50,14 @@ export function MerchantHeader({
     queryFn: () => apiGet<AreaDto[]>("/areas"),
   });
 
-  const title = getRouteTitle(pathname, merchantAllRoutes);
+  const importStep =
+    pathname === "/merchant/import" ? resolveImportStep(searchParams) : "home";
+  const title =
+    importStep === "excel"
+      ? "استيراد من ملف"
+      : importStep === "video"
+        ? "استيراد من فيديو"
+        : getRouteTitle(pathname, merchantAllRoutes);
   const storeName = store?.name || me?.full_name || merchantShellMock.storeName;
 
   const rawStoreImg: unknown = store?.image_url;

@@ -4,7 +4,7 @@ import {
   InfoIcon,
 } from "@/components/icons/MawjoodIcons";
 
-export type AuthAlertVariant = "error" | "info" | "success";
+export type AuthAlertVariant = "error" | "info" | "success" | "warning";
 
 export function AuthAlert({
   variant = "error",
@@ -23,14 +23,18 @@ export function AuthAlert({
       ? "border-status-info/30 bg-status-info-surface"
       : variant === "success"
         ? "border-status-available/30 bg-status-available-surface"
-        : "border-status-unavailable/30 bg-status-unavailable-surface";
+        : variant === "warning"
+          ? "border-status-outdated/30 bg-status-outdated-surface"
+          : "border-status-unavailable/30 bg-status-unavailable-surface";
 
   const accentClass =
     variant === "info"
       ? "text-status-info"
       : variant === "success"
         ? "text-status-available"
-        : "text-status-unavailable";
+        : variant === "warning"
+          ? "text-status-outdated"
+          : "text-status-unavailable";
 
   const icon =
     variant === "info" ? (
