@@ -21,10 +21,8 @@ export type { AuthTokensResponse, PlatformRole, UserProfile };
 const BACKEND_TIMEOUT_MS = 60_000;
 
 export function getApiBaseUrl(): string {
-  const baseUrl = process.env.API_BASE_URL;
-  if (!baseUrl) {
-    throw new Error("API_BASE_URL environment variable is not set");
-  }
+  const baseUrl = process.env.API_BASE_URL?.trim() ||
+    "https://mawjood-backend-43gz.onrender.com/api/v1";
   return baseUrl.replace(/\/+$/, "");
 }
 
