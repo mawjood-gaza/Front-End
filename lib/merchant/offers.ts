@@ -2,7 +2,15 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { StatusBadgeVariant } from "@/components/ui/StatusBadge";
-import { apiGet, apiGetList, apiPatch, apiPost, type ApiMeta } from "@/lib/api/client";
+import {
+  apiGet,
+  apiGetAllPages,
+  apiGetList,
+  apiPatch,
+  apiPost,
+  MAX_PAGE_LIMIT,
+  type ApiMeta,
+} from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatArabicAgo, formatArabicRecentEventTime } from "@/lib/format/date";
 
@@ -466,15 +474,17 @@ export function useOfferHistory(
     queryKey: ["merchant", "offer-history", offerId, limit],
     enabled: Boolean(offerId) && enabled,
     staleTime: 30_000,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
+      // "Show more" grows limit past one page, so the rest comes as more pages.
+      const paging = { limit, maxPages: Math.ceil(limit / MAX_PAGE_LIMIT), signal };
       const [priceRes, availRes] = await Promise.all([
-        apiGetList<OfferPriceHistoryItemDto>(
+        apiGetAllPages<OfferPriceHistoryItemDto>(
           `/merchant/offers/${offerId}/price-history`,
-          { query: { page: 1, limit } },
+          paging,
         ),
-        apiGetList<OfferAvailabilityHistoryItemDto>(
+        apiGetAllPages<OfferAvailabilityHistoryItemDto>(
           `/merchant/offers/${offerId}/availability-history`,
-          { query: { page: 1, limit } },
+          paging,
         ),
       ]);
 

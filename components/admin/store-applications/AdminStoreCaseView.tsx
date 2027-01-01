@@ -28,6 +28,7 @@ import type {
 } from "@/components/store-application/types";
 import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { LoadErrorState } from "@/components/ui/LoadErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TBody, TCell, THCell, THead, TRow, Table } from "@/components/ui/Table";
@@ -40,11 +41,11 @@ import {
   isStoreWaitingOneDay,
   STORE_STATUS_LABELS,
   summarizeVerificationCount,
+  useAdminStoreList,
   type AdminStoreItem,
-  type AdminStoreStatus,
   type VerificationMethod,
 } from "@/lib/admin/storeApplications";
-import { ApiError, apiGet, apiGetList, apiPost } from "@/lib/api/client";
+import { ApiError, apiGet, apiPost } from "@/lib/api/client";
 import {
   formatArabicDateTime,
   formatArabicRelativeTime,
@@ -112,24 +113,7 @@ export function AdminStoreCaseView({ storeId }: { storeId: string }) {
     queryFn: () => apiGet<StoreDto>(`/admin/stores/${storeId}`),
   });
 
-  const realListQuery = useQuery<AdminStoreItem[]>({
-    queryKey: ["admin", "stores", "list", statusFilter, areaFilter],
-    enabled: !isMock,
-    staleTime: 30_000,
-    queryFn: async () => {
-      const res = await apiGetList<StoreDto>("/admin/stores", {
-        query: {
-          page: 1,
-          limit: 100,
-          ...(statusFilter !== "all"
-            ? { status: statusFilter as AdminStoreStatus }
-            : {}),
-          ...(areaFilter ? { area_id: areaFilter } : {}),
-        },
-      });
-      return res.data;
-    },
-  });
+  const realListQuery = useAdminStoreList(statusFilter, areaFilter, !isMock);
 
   const areas = useMemo<AreaDto[]>(() => {
     if (isMock) {
@@ -403,7 +387,7 @@ export function AdminStoreCaseView({ storeId }: { storeId: string }) {
     }
   }
 
-  if (!isMock && realStoreQuery.isLoading) {
+  if (!isMock && realStoreQuery.isPending) {
     return (
       <div className="flex flex-col gap-4">
         <Skeleton className="h-12 w-full rounded-md" />
@@ -412,7 +396,24 @@ export function AdminStoreCaseView({ storeId }: { storeId: string }) {
     );
   }
 
-  if ((!isMock && realStoreQuery.isError) || !store) {
+  const loadError = isMock ? null : realStoreQuery.error;
+  const isNotFound =
+    loadError instanceof ApiError &&
+    (loadError.status === 404 || loadError.code === "NOT_FOUND");
+
+  if (loadError && !isNotFound) {
+    return (
+      <div className="rounded-md border border-border-subtle bg-surface-default p-6">
+        <LoadErrorState
+          title="ما قدرنا نحمّل طلب المتجر"
+          error={loadError}
+          onRetry={() => void realStoreQuery.refetch()}
+        />
+      </div>
+    );
+  }
+
+  if (isNotFound || !store) {
     return (
       <div className="rounded-md border border-border-subtle bg-surface-default p-6">
         <ErrorState

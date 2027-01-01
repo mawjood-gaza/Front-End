@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ApiError, apiGet, apiGetList, apiPost } from "@/lib/api/client";
+import { ApiError, apiGet, apiGetAllPages, apiGetList, apiPost } from "@/lib/api/client";
 import { getApiErrorMessage, getFieldErrors } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 import {
@@ -265,7 +265,7 @@ export function useMyCatalogOfferMap(isMocked: boolean) {
   return useQuery<Map<string, string>>({
     queryKey: ["merchant", "my-catalog-offer-map", isMocked ? "mock" : "live"],
     staleTime: 30_000,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const map = new Map<string, string>();
       if (isMocked) {
         for (const item of MOCK_CATALOG_PRODUCTS) {
@@ -276,8 +276,8 @@ export function useMyCatalogOfferMap(isMocked: boolean) {
         return map;
       }
 
-      const res = await apiGetList<OfferResponseDto>("/merchant/offers", {
-        query: { page: 1, limit: 100 },
+      const res = await apiGetAllPages<OfferResponseDto>("/merchant/offers", {
+        signal,
       });
       for (const offer of res.data) {
         const catId = asNonEmptyString(offer.catalog_product_id);

@@ -22,7 +22,7 @@ import { ProductDetailDrawer } from "@/components/merchant/products/ProductDetai
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { ErrorState } from "@/components/ui/ErrorState";
+import { LoadErrorState } from "@/components/ui/LoadErrorState";
 import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SpecLine } from "@/components/ui/SpecLine";
@@ -638,10 +638,9 @@ export function MyProductsView() {
             </>
           ) : state.isError ? (
             <div className="rounded-md border border-border-subtle bg-surface-default py-10">
-              <ErrorState
+              <LoadErrorState
                 title="ما تحمّلت منتجاتك"
-                description="افحص الإنترنت وجرّب مرة ثانية."
-                actionLabel="إعادة المحاولة"
+                error={state.error}
                 onRetry={state.retry}
               />
             </div>

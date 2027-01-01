@@ -11,7 +11,7 @@ import {
   type CategoryDto,
   type StoreDto,
 } from "@/components/store-application/types";
-import { apiGetList } from "@/lib/api/client";
+import { apiGetAllPages, apiGetList } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatLocalPhoneDisplay } from "@/lib/format/phone";
 
@@ -370,6 +370,32 @@ export function buildDevMockAdminStores(): AdminStoreItem[] {
       },
     },
   ];
+}
+
+/**
+ * Every store matching the filters. The backend has no q, sort or tab counts
+ * yet, so the admin pages work those out from the full list.
+ */
+export function useAdminStoreList(
+  statusFilter: string,
+  areaFilter: string,
+  enabled: boolean,
+) {
+  return useQuery<AdminStoreItem[]>({
+    queryKey: ["admin", "stores", "list", statusFilter, areaFilter],
+    enabled,
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const res = await apiGetAllPages<StoreDto>("/admin/stores", {
+        query: {
+          status: statusFilter !== "all" ? statusFilter : undefined,
+          area_id: areaFilter || undefined,
+        },
+        signal,
+      });
+      return res.data;
+    },
+  });
 }
 
 export function useAdminPendingStoreCount(enabled = true) {

@@ -365,6 +365,50 @@ export async function apiGetList<T>(
   };
 }
 
+/** The backend rejects a larger limit with 400 VALIDATION_ERROR. */
+export const MAX_PAGE_LIMIT = 50;
+const MAX_PAGES = 10;
+
+/**
+ * Fetches pages one after another until has_next is false, then merges them.
+ * Stops at maxPages; meta.has_next stays true when more was left unread.
+ * Rows with an id repeated because the list shifted meanwhile are dropped.
+ */
+export async function apiGetAllPages<T>(
+  path: string,
+  {
+    query,
+    limit = MAX_PAGE_LIMIT,
+    maxPages = MAX_PAGES,
+    signal,
+  }: {
+    query?: RequestOptions["query"];
+    limit?: number;
+    maxPages?: number;
+    /** Checked between pages, so a list nobody is waiting for stops early. */
+    signal?: AbortSignal;
+  } = {},
+): Promise<ApiListResponse<T>> {
+  const pageLimit = Math.min(limit, MAX_PAGE_LIMIT);
+  const items: T[] = [];
+  const seenIds = new Set<unknown>();
+  for (let page = 1; ; page += 1) {
+    signal?.throwIfAborted();
+    const res = await apiGetList<T>(path, {
+      query: { ...query, page, limit: pageLimit },
+    });
+    for (const item of res.data) {
+      const id = (item as { id?: unknown }).id;
+      if (id !== undefined && seenIds.has(id)) continue;
+      seenIds.add(id);
+      items.push(item);
+    }
+    if (!res.meta.has_next || page >= maxPages) {
+      return { data: items, meta: res.meta };
+    }
+  }
+}
+
 export async function apiPost<T>(
   path: string,
   body?: unknown,

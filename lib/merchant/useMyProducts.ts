@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { apiGet, type ApiMeta } from "@/lib/api/client";
+import { apiGet, ApiError, type ApiMeta } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import {
   parseMockFailMode,
@@ -51,6 +51,8 @@ export type ProductsTabCounts = {
 };
 
 const PAGE_LIMIT = 8;
+/** What ?mock=net shows. */
+const MOCK_NET_ERROR = new ApiError({ status: 0, code: "NETWORK_ERROR", message: "" });
 
 function parseTabParam(
   rawTab: string | null,
@@ -830,6 +832,7 @@ export function useMyProducts() {
     isLoading,
     isFetching: isMocked ? false : offersQuery.isFetching,
     isError,
+    error: isMocked ? MOCK_NET_ERROR : offersQuery.error,
     retry,
     selectedOfferId,
     selectedIdMap,

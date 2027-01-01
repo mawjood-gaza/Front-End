@@ -21,6 +21,7 @@ import { ProductThumb } from "@/components/merchant/overview/ProductThumb";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { LoadErrorState } from "@/components/ui/LoadErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SpecLine } from "@/components/ui/SpecLine";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -467,10 +468,9 @@ export function CatalogProductFlow() {
               </section>
             ) : searchQuery.isError ? (
               <div className="rounded-md border border-border-subtle bg-surface-default py-8">
-                <ErrorState
+                <LoadErrorState
                   title="ما قدرنا نبحث بالدليل"
-                  description="افحص الإنترنت وجرّب مرة ثانية."
-                  actionLabel="إعادة المحاولة"
+                  error={searchQuery.error}
                   onRetry={() => void searchQuery.refetch()}
                 />
               </div>

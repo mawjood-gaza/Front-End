@@ -11,11 +11,11 @@ import {
   StoreIcon,
   XIcon,
 } from "@/components/icons/MawjoodIcons";
-import type { AreaDto, CategoryDto, StoreDto } from "@/components/store-application/types";
+import type { AreaDto, CategoryDto } from "@/components/store-application/types";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { ErrorState } from "@/components/ui/ErrorState";
+import { LoadErrorState } from "@/components/ui/LoadErrorState";
 import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
 import {
@@ -26,10 +26,11 @@ import {
   isStoreWaitingOneDay,
   STORE_STATUS_LABELS,
   summarizeVerificationCount,
+  useAdminStoreList,
   type AdminStoreItem,
   type AdminStoreStatus,
 } from "@/lib/admin/storeApplications";
-import { apiGet, apiGetList } from "@/lib/api/client";
+import { apiGet } from "@/lib/api/client";
 import { formatArabicDateTime, formatArabicRelativeTime } from "@/lib/format/date";
 
 type TabKey = "all" | "new" | "resubmitted" | "waiting";
@@ -207,22 +208,7 @@ export function AdminStoreApplicationsList() {
     queryFn: () => buildDevMockAdminStores(),
   });
 
-  const realStoresQuery = useQuery<AdminStoreItem[]>({
-    queryKey: ["admin", "stores", "list", statusFilter, areaFilter],
-    enabled: !isMock,
-    staleTime: 30_000,
-    queryFn: async () => {
-      const res = await apiGetList<StoreDto>("/admin/stores", {
-        query: {
-          page: 1,
-          limit: 100,
-          ...(statusFilter !== "all" ? { status: statusFilter } : {}),
-          ...(areaFilter ? { area_id: areaFilter } : {}),
-        },
-      });
-      return res.data;
-    },
-  });
+  const realStoresQuery = useAdminStoreList(statusFilter, areaFilter, !isMock);
 
   const areas = useMemo<AreaDto[]>(() => {
     if (isMock) {
@@ -411,8 +397,9 @@ export function AdminStoreApplicationsList() {
       : `/admin/store-applications/${storeId}`;
   }
 
-  const isLoading = !isMock && realStoresQuery.isLoading;
+  const isLoading = !isMock && realStoresQuery.isPending;
   const isError = !isMock && realStoresQuery.isError;
+  const hasCounts = !isLoading && !isError;
   const oldestId =
     sortOrder === "oldest" && tabFiltered.length > 0
       ? tabFiltered[0].id
@@ -447,7 +434,7 @@ export function AdminStoreApplicationsList() {
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <div className="flex flex-col gap-1 text-start">
           <h2 className="text-h1 text-text-primary">
-            {statusFilter === "pending" && !isLoading
+            {statusFilter === "pending" && hasCounts
               ? countWord
               : "طلبات المتاجر"}
           </h2>
@@ -483,7 +470,7 @@ export function AdminStoreApplicationsList() {
               >
                 <span className="text-label-lg">{item.label}</span>
                 <span className="text-body-sm text-text-secondary">
-                  {item.count}
+                  {hasCounts ? item.count : "—"}
                 </span>
               </button>
             );
@@ -608,9 +595,9 @@ export function AdminStoreApplicationsList() {
           </div>
         ) : isError ? (
           <div className="rounded-md border border-border-subtle bg-surface-default p-6">
-            <ErrorState
+            <LoadErrorState
               title="ما قدرنا نحمّل طلبات المتاجر"
-              description="افحص اتصالك وحاول مرة ثانية."
+              error={realStoresQuery.error}
               onRetry={() => void realStoresQuery.refetch()}
             />
           </div>

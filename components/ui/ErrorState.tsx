@@ -19,7 +19,7 @@ export type ErrorStateProps = {
   preset?: ErrorStatePreset;
   icon?: ReactNode;
   title?: string;
-  description?: string;
+  description?: ReactNode;
   actionLabel?: string;
   onRetry?: () => void;
   actionHref?: string;
