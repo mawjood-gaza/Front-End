@@ -1,25 +1,41 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ApiError } from "@/lib/api/client";
-import type { UserProfile } from "@/lib/api/server";
+import { ApiError, authFetch, toClientTransportError } from "@/lib/api/client";
+import type { UserProfile } from "@/lib/api/constants";
+import { getApiErrorMessage } from "@/lib/api/errors";
 
 async function fetchMe(): Promise<UserProfile | null> {
-  const res = await fetch("/api/auth/me", {
-    method: "GET",
-    headers: { Accept: "application/json" },
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    // Goes through the single-flight refresh on 401 TOKEN_EXPIRED.
+    res = await authFetch("/api/auth/me", {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
+  } catch (error) {
+    throw toClientTransportError(error);
+  }
 
   if (res.status === 401) {
     return null;
   }
 
   if (!res.ok) {
+    const json = (await res.json().catch(() => null)) as {
+      error_code?: string;
+      request_id?: string;
+    } | null;
+    const code = json?.error_code ?? "ME_FETCH_FAILED";
     throw new ApiError({
       status: res.status,
-      code: "ME_FETCH_FAILED",
-      message: "تعذر جلب بيانات المستخدم.",
+      code,
+      message:
+        code === "ME_FETCH_FAILED"
+          ? "تعذر جلب بيانات المستخدم."
+          : getApiErrorMessage(code),
+      requestId: json?.request_id,
     });
   }
 

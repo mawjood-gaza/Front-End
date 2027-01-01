@@ -1,10 +1,11 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import type { components } from "@/lib/api/schema";
 import {
-  fetchBackend,
-  setAuthCookies,
-  type AuthTokensResponse,
+  exchangeForSession,
+  validationErrorResponse,
 } from "@/lib/api/server";
+
+export const maxDuration = 60;
 
 type LoginBody = {
   identifier?: string;
@@ -17,32 +18,19 @@ export async function POST(request: NextRequest) {
   try {
     body = (await request.json()) as LoginBody;
   } catch {
-    return NextResponse.json(
-      {
-        success: false,
-        error_code: "VALIDATION_ERROR",
-        message: "صيغة البيانات المرسلة غير صالحة.",
-      },
-      { status: 400 },
-    );
+    return validationErrorResponse("صيغة البيانات المرسلة غير صالحة.");
   }
 
   const identifier = body.identifier?.trim() ?? "";
   const password = body.password ?? "";
-  const roleTarget = body.as === "admin" ? "admin" : "merchant";
+  const isAdmin = body.as === "admin";
 
   if (!identifier || !password) {
-    return NextResponse.json(
-      {
-        success: false,
-        error_code: "VALIDATION_ERROR",
-        message: "يرجى إدخال البريد الإلكتروني أو رقم الهاتف وكلمة المرور.",
-      },
-      { status: 400 },
+    return validationErrorResponse(
+      "يرجى إدخال البريد الإلكتروني أو رقم الهاتف وكلمة المرور.",
     );
   }
 
-  const endpoint = roleTarget === "admin" ? "/auth/admin/login" : "/auth/login";
   const payload:
     | components["schemas"]["PasswordLoginDto"]
     | components["schemas"]["AdminLoginDto"] = {
@@ -51,45 +39,10 @@ export async function POST(request: NextRequest) {
     device_label: "Mawjood Web",
   };
 
-  try {
-    const backendRes = await fetchBackend(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-
-    const json = (await backendRes.json()) as {
-      success?: boolean;
-      data?: AuthTokensResponse;
-      error_code?: string;
-      message?: string;
-      details?: string[];
-      request_id?: string;
-    };
-
-    if (!backendRes.ok || !json.success || !json.data) {
-      return NextResponse.json(json, { status: backendRes.status || 401 });
-    }
-
-    const { access_token, refresh_token, user } = json.data;
-    const response = NextResponse.json({ user }, { status: 200 });
-    setAuthCookies(response, request, {
-      access_token,
-      refresh_token,
-      role: user.platform_role,
-    });
-    return response;
-  } catch {
-    return NextResponse.json(
-      {
-        success: false,
-        error_code: "NETWORK_ERROR",
-        message: "تعذر الاتصال بخادم المصادقة. يرجى المحاولة مرة أخرى.",
-      },
-      { status: 503 },
-    );
-  }
+  return exchangeForSession(request, {
+    route: isAdmin ? "auth/admin-login" : "auth/login",
+    backendPath: isAdmin ? "/auth/admin/login" : "/auth/login",
+    payload,
+    buildBody: (tokens) => ({ user: tokens.user }),
+  });
 }

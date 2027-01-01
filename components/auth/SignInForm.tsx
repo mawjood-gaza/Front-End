@@ -10,13 +10,14 @@ import { Button } from "@/components/ui/Button";
 import { PasswordField } from "@/components/ui/PasswordField";
 import { Spinner } from "@/components/ui/Spinner";
 import { TextField } from "@/components/ui/TextField";
+import { CLIENT_TIMEOUT_MS } from "@/lib/api/client";
 import type { UserProfile } from "@/lib/api/constants";
 import { getApiErrorMessage } from "@/lib/api/errors";
+import { logout } from "@/lib/api/logout";
 import { beginWakeTrack } from "@/lib/api/wakeStore";
 import { useMe } from "@/lib/hooks/useMe";
 import { resolveMerchantDestination } from "@/lib/merchant/useStoreAccess";
 
-const LOGIN_TIMEOUT_MS = 60_000;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function sanitizeNext(raw: string | null): string | null {
@@ -40,7 +41,45 @@ type AlertState = {
   variant: "error" | "info";
   title: string;
   body?: string;
+  requestId?: string;
 } | null;
+
+const KEPT_FIELDS_NOTE = "بياناتك محفوظة بالحقول.";
+
+const TIMEOUT_ALERT = {
+  variant: "error",
+  title: "انتهت مهلة الاتصال بالخادم",
+  body: `${KEPT_FIELDS_NOTE} الخادم ممكن يكون عم يصحى، جرّب كمان شوي.`,
+} as const;
+
+const UNAVAILABLE_ALERT = {
+  variant: "error",
+  title: "الخدمة غير متاحة حالياً، حاول مرة أخرى",
+  body: KEPT_FIELDS_NOTE,
+} as const;
+
+const OFFLINE_ALERT = {
+  variant: "error",
+  title: "ما قدرنا نوصل للخادم",
+  body: `${KEPT_FIELDS_NOTE} افحص الإنترنت وجرّب.`,
+} as const;
+
+function initialAlert(reason: string | null): AlertState {
+  if (reason === "session_expired") {
+    return {
+      variant: "info",
+      title: "انتهت جلستك",
+      body: "ادخل مرة ثانية وبنرجعك لنفس الصفحة.",
+    };
+  }
+  if (reason === "logout_unconfirmed") {
+    return {
+      variant: "info",
+      title: "تم تسجيل الخروج من هذا الجهاز، وتعذّر تأكيد ذلك مع الخادم",
+    };
+  }
+  return null;
+}
 
 export function SignInForm() {
   const router = useRouter();
@@ -62,15 +101,7 @@ export function SignInForm() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [networkFailed, setNetworkFailed] = useState(false);
-  const [alert, setAlert] = useState<AlertState>(() =>
-    reason === "session_expired"
-      ? {
-          variant: "info",
-          title: "انتهت جلستك",
-          body: "ادخل مرة ثانية وبنرجعك لنفس الصفحة.",
-        }
-      : null,
-  );
+  const [alert, setAlert] = useState<AlertState>(() => initialAlert(reason));
 
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -132,7 +163,7 @@ export function SignInForm() {
     const controller = new AbortController();
     const timeout = window.setTimeout(
       () => controller.abort(),
-      LOGIN_TIMEOUT_MS,
+      CLIENT_TIMEOUT_MS,
     );
     const stopWakeTrack = beginWakeTrack();
 
@@ -153,25 +184,20 @@ export function SignInForm() {
 
       const contentType = res.headers.get("content-type") ?? "";
       const json = contentType.includes("application/json")
-        ? ((await res.json()) as {
+        ? ((await res.json().catch(() => null)) as {
             user?: UserProfile;
             error_code?: string;
             message?: string;
-          })
+            request_id?: string;
+          } | null)
         : null;
-
-      if (res.status >= 500) {
-        setNetworkFailed(true);
-        setAlert({
-          variant: "error",
-          title: "ما قدرنا نوصل للخادم",
-          body: "بياناتك محفوظة بالحقول. افحص الإنترنت وجرّب.",
-        });
-        return;
-      }
 
       if (!res.ok || !json?.user) {
         const code = json?.error_code;
+        const requestId =
+          json?.request_id ?? res.headers.get("x-request-id") ?? undefined;
+
+        // The typed email stays in the field for every failure below.
         if (res.status === 401 || code === "INVALID_CREDENTIALS") {
           setPassword("");
           setAlert({
@@ -183,20 +209,55 @@ export function SignInForm() {
           return;
         }
 
+        if (res.status === 504 || code === "UPSTREAM_TIMEOUT") {
+          setNetworkFailed(true);
+          setAlert({ ...TIMEOUT_ALERT, requestId });
+          return;
+        }
+
+        if (
+          res.status === 502 ||
+          res.status === 503 ||
+          code === "SERVICE_UNAVAILABLE" ||
+          code === "BAD_UPSTREAM_RESPONSE"
+        ) {
+          setNetworkFailed(true);
+          setAlert({ ...UNAVAILABLE_ALERT, requestId });
+          return;
+        }
+
+        if (code === "CONFIG_ERROR") {
+          setAlert({
+            variant: "error",
+            title: "في مشكلة بإعدادات الموقع",
+            body: "تواصل مع الدعم واذكر رقم الطلب.",
+            requestId,
+          });
+          return;
+        }
+
+        if (res.status >= 500) {
+          setNetworkFailed(true);
+          setAlert({
+            variant: "error",
+            title: "صار خطأ بالخادم",
+            body: `${KEPT_FIELDS_NOTE} جرّب كمان شوي.`,
+            requestId,
+          });
+          return;
+        }
+
         setAlert({
           variant: "error",
           title: getSafeArabicError(code, json?.message),
+          requestId,
         });
         return;
       }
 
       const loggedUser = json.user;
       if (loggedUser.platform_role === "USER") {
-        try {
-          await fetch("/api/auth/logout", { method: "POST" });
-        } catch {
-          // Ignore logout failure; alert user immediately
-        }
+        await logout();
         setAlert({
           variant: "error",
           title: "هذا الحساب مش حساب متجر",
@@ -217,13 +278,11 @@ export function SignInForm() {
         router.replace(target);
       }
       router.refresh();
-    } catch {
+    } catch (error) {
       setNetworkFailed(true);
-      setAlert({
-        variant: "error",
-        title: "ما قدرنا نوصل للخادم",
-        body: "بياناتك محفوظة بالحقول. افحص الإنترنت وجرّب.",
-      });
+      const timedOut =
+        error instanceof DOMException && error.name === "AbortError";
+      setAlert(timedOut ? TIMEOUT_ALERT : OFFLINE_ALERT);
     } finally {
       window.clearTimeout(timeout);
       stopWakeTrack();
@@ -268,6 +327,7 @@ export function SignInForm() {
           variant={alert.variant}
           title={alert.title}
           body={alert.body}
+          requestId={alert.requestId}
         />
       )}
 

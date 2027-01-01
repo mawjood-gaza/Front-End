@@ -321,8 +321,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** تسجيل الخروج وإبطال جلسة التحديث الحالية أو جميع الأجهزة */
+        /** تسجيل الخروج وإبطال توكنات الجهاز الحالي وروابط رفعه فورًا، أو جميع الأجهزة */
         post: operations["AuthController_logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/uploads/{ticket}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** رفع الملف ضمن حدود غرض الرفع باستخدام رابط مؤقت */
+        post: operations["MediaController_upload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -338,7 +355,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** توليد توقيع رفع مباشر آمن إلى Cloudinary مع توثيق الصيغ والأحجام المسموحة */
+        /** إنشاء رابط رفع مؤقت يتحقق من الصيغة والحجم قبل إرسال الملف إلى Cloudinary */
         post: operations["MediaController_signUpload"];
         delete?: never;
         options?: never;
@@ -575,7 +592,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** جلب تفاصيل منتج الكتالوج مع مقارنة العروض المعتمدة في المنطقة والبدائل/المقاسات */
+        /** جلب تفاصيل منتج الكتالوج مع مقارنة العروض المعتمدة في المنطقة والمنتجات المشابهة */
         get: operations["CatalogController_getProductDetail"];
         put?: never;
         post?: never;
@@ -661,7 +678,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** عرض الملف العام لمتجر معتمد مع العروض والبحث الداخلي وحالة الفتح */
+        /**
+         * عرض الملف العام لمتجر معتمد مع معاينة العروض وحالة الفتح
+         * @description يرجع بيانات المتجر العامة ومعاينة أولية للعروض (offers و offers_total) بدون meta. لتصفح جميع العروض مع الترقيم الكامل (meta) استخدم GET /api/v1/stores/{id}/offers.
+         */
         get: operations["StoresController_getPublicStore"];
         put?: never;
         post?: never;
@@ -996,6 +1016,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/by-id/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** إلغاء تسجيل الجهاز باستخدام معرّفه */
+        delete: operations["DevicesController_removeDeviceById"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/{fcm_token}": {
         parameters: {
             query?: never;
@@ -1006,7 +1043,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** إلغاء تسجيل رمز جهاز FCM عند تسجيل الخروج أو إيقاف الإشعارات */
+        /**
+         * إلغاء تسجيل رمز جهاز FCM عند تسجيل الخروج أو إيقاف الإشعارات
+         * @deprecated
+         */
         delete: operations["DevicesController_removeDevice"];
         options?: never;
         head?: never;
@@ -1213,7 +1253,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** البحث العام عن العروض المتوفرة في المتاجر المعتمدة والأحياء المفعلة مع الفلاتر والفرز والـ facets */
+        /**
+         * البحث العام عن العروض المتوفرة في المتاجر المعتمدة والأحياء المفعلة مع الفلاتر والفرز والـ facets
+         * @description عند عدم تمرير area_id أو area_ids يتم البحث في جميع الأحياء المفعلة افتراضيًا (all_areas=true). في الفرز الافتراضي (best_match) تظهر العروض المتوفرة قبل غير المتوفرة ثم حسب الحداثة والصلة.
+         */
         get: operations["SearchController_search"];
         put?: never;
         post?: never;
@@ -1935,8 +1978,12 @@ export interface components {
             preferred_language: "ar" | "en";
             /** @example false */
             email_verified: boolean;
-            /** @description يظهر لحسابات الإدارة فقط */
-            admin_totp_enabled?: boolean;
+            /**
+             * @deprecated
+             * @description حقل توافق قديم لحسابات الإدارة، قيمته false دائمًا
+             * @enum {boolean}
+             */
+            admin_totp_enabled?: false;
             /** Format: date-time */
             created_at: string;
         };
@@ -2133,10 +2180,32 @@ export interface components {
             /** @description مطلوبة فقط إذا كان للمستخدم كلمة مرور سابقة */
             current_password?: string;
         };
+        AdminLoginResponseDto: {
+            access_token: string;
+            refresh_token: string;
+            /** @example Bearer */
+            token_type: string;
+            user: components["schemas"]["UserProfileDto"];
+            /** @example true */
+            verification_sent?: boolean;
+            /** @example false */
+            email_verified?: boolean;
+            /**
+             * @deprecated
+             * @description Legacy compatibility field. Admin login issues tokens directly.
+             * @enum {boolean}
+             */
+            requires_2fa_setup: false;
+            /**
+             * @deprecated
+             * @enum {boolean}
+             */
+            requires_2fa: false;
+        };
         AdminLoginDto: {
             /** @example admin@mawjood.ps */
             identifier: string;
-            /** @example ChangeMeStrongAdmin123! */
+            /** @description Actual administrator password. Use ADMIN_SEED_PASSWORD from your local .env after the authorized account recovery. */
             password: string;
             /** @example Admin Web Browser */
             device_label?: string;
@@ -2146,6 +2215,7 @@ export interface components {
             device_label?: string;
         };
         LogoutDto: {
+            /** @description اختياري. يجب أن يخص الجهاز الحالي. عند حذفه يحدد access_token الجلسة المطلوب إنهاؤها. */
             refresh_token?: string;
             /** @default false */
             all_devices: boolean;
@@ -2368,7 +2438,8 @@ export interface components {
         CatalogProductDetailResponseDto: {
             product: components["schemas"]["CatalogProductResponseDto"];
             offers: components["schemas"]["ProductComparisonOfferDto"][];
-            variants: components["schemas"]["CatalogProductResponseDto"][];
+            /** @description منتجات مشابهة أو بمواصفات بديلة في نفس التصنيف */
+            similar_products: components["schemas"]["CatalogProductResponseDto"][];
         };
         CreateCatalogProductDto: {
             /** @description معرف التصنيف */
@@ -2517,8 +2588,9 @@ export interface components {
             /** @description المسافة بالكيلومتر (تظهر فقط عند تمرير lat و lng) */
             distance_km?: number;
             verification: components["schemas"]["PublicStoreVerificationDto"];
+            /** @description معاينة أولية لعروض المتجر (للتصفح المرقّم الكامل مع meta استخدم GET /api/v1/stores/{id}/offers) */
             offers?: components["schemas"]["PublicStoreOfferDto"][];
-            /** @description إجمالي العروض المطابقة داخل المتجر */
+            /** @description إجمالي العروض المطابقة داخل المتجر (تظهر في المعاينة؛ التصفح المرقّم متاح عبر GET /api/v1/stores/{id}/offers) */
             offers_total?: number;
         };
         PendingMajorChangesDto: {
@@ -2574,8 +2646,9 @@ export interface components {
             has_whatsapp: boolean;
             /** @description المسافة بالكيلومتر (تظهر فقط عند تمرير lat و lng) */
             distance_km?: number;
+            /** @description معاينة أولية لعروض المتجر (للتصفح المرقّم الكامل مع meta استخدم GET /api/v1/stores/{id}/offers) */
             offers?: components["schemas"]["PublicStoreOfferDto"][];
-            /** @description إجمالي العروض المطابقة داخل المتجر */
+            /** @description إجمالي العروض المطابقة داخل المتجر (تظهر في المعاينة؛ التصفح المرقّم متاح عبر GET /api/v1/stores/{id}/offers) */
             offers_total?: number;
             /** Format: date-time */
             created_at: string;
@@ -4482,6 +4555,40 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AdminLoginResponseDto"];
+                        /** @example 8b55d67e-1e3c-4f25-82bb-3f9b2c1a9f11 */
+                        request_id: string;
+                        /**
+                         * Format: date-time
+                         * @example 2026-12-29T12:00:00.000Z
+                         */
+                        timestamp: string;
+                    };
+                };
+            };
+            /** @description INVALID_CREDENTIALS — Use the actual administrator credentials. Swagger values are examples. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ACCOUNT_SUSPENDED — الحساب موقوف */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ACCOUNT_LOCKED أو RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
         };
@@ -4561,6 +4668,30 @@ export interface operations {
                         timestamp: string;
                     };
                 };
+            };
+            /** @description UNAUTHORIZED أو INVALID_REFRESH_TOKEN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MediaController_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6153,6 +6284,25 @@ export interface operations {
             };
         };
     };
+    DevicesController_removeDeviceById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     DevicesController_removeDevice: {
         parameters: {
             query?: never;
@@ -7122,7 +7272,7 @@ export interface operations {
                 area_id?: string;
                 /** @description تصفية حسب أكثر من حي مفعل (قائمة UUID أو مفصولة بفواصل) */
                 area_ids?: string[];
-                /** @description البحث في جميع الأحياء المفعلة */
+                /** @description البحث في جميع الأحياء المفعلة (عند عدم تمرير area_id أو area_ids يتم البحث في جميع الأحياء المفعلة افتراضيًا) */
                 all_areas?: boolean;
                 /** @description تصفية حسب معرف التصنيف */
                 category_id?: string;
@@ -7157,8 +7307,6 @@ export interface operations {
                         success: boolean;
                         data: components["schemas"]["SearchOfferItemDto"][];
                         meta: components["schemas"]["PaginationMetaDto"];
-                        /** @example 42 */
-                        total?: number;
                         facets?: components["schemas"]["SearchFacetsDto"];
                         /** @example 8b55d67e-1e3c-4f25-82bb-3f9b2c1a9f11 */
                         request_id: string;

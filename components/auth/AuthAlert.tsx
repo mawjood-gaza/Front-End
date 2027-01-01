@@ -10,10 +10,13 @@ export function AuthAlert({
   variant = "error",
   title,
   body,
+  requestId,
 }: {
   variant?: AuthAlertVariant;
   title: string;
   body?: string;
+  /** Shown so support can find the failure in the server logs. */
+  requestId?: string;
 }) {
   const containerClass =
     variant === "info"
@@ -51,6 +54,11 @@ export function AuthAlert({
         <p className={`text-label ${accentClass}`}>{title}</p>
         {body && (
           <p className="mt-0.5 text-body-sm text-text-primary">{body}</p>
+        )}
+        {requestId && (
+          <p className="mt-1 text-caption text-text-secondary">
+            رقم الطلب: <bdi>{requestId}</bdi>
+          </p>
         )}
       </div>
     </div>

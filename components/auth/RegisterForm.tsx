@@ -13,10 +13,11 @@ import { TextField } from "@/components/ui/TextField";
 import type { UserProfile } from "@/lib/api/constants";
 import { getApiErrorMessage, getFieldErrors } from "@/lib/api/errors";
 import { beginWakeTrack } from "@/lib/api/wakeStore";
+import { CLIENT_TIMEOUT_MS } from "@/lib/api/client";
 import { useMe } from "@/lib/hooks/useMe";
 import { resolveMerchantDestination } from "@/lib/merchant/useStoreAccess";
 
-const REGISTER_TIMEOUT_MS = 60_000;
+const REGISTER_TIMEOUT_MS = CLIENT_TIMEOUT_MS;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const PENDING_VERIFY_EMAIL_KEY = "mawjood_pending_verify_email";
 

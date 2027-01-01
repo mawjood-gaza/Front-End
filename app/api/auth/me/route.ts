@@ -1,109 +1,87 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   ACCESS_COOKIE,
-  clearAuthCookies,
-  fetchBackend,
+  backendErrorResponse,
+  callBackendJson,
+  failureResponse,
+  isAccessTokenRejection,
+  isAccessTokenUsable,
+  newRequestId,
   REFRESH_COOKIE,
-  refreshBackendTokens,
-  setAuthCookies,
-  type AuthTokensResponse,
+  REQUEST_ID_HEADER,
+  sessionEndedResponse,
+  tokenExpiredResponse,
   type UserProfile,
 } from "@/lib/api/server";
 
-async function fetchCurrentUser(accessToken: string): Promise<Response> {
-  return fetchBackend("/me", {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: "application/json",
-    },
-  });
-}
+export const maxDuration = 60;
+
+const ROUTE = "auth/me";
 
 export async function GET(request: NextRequest) {
+  const requestId = newRequestId();
   const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
 
   if (!accessToken && !refreshToken) {
-    return NextResponse.json(
+    const res = NextResponse.json(
       {
         success: false,
         error_code: "UNAUTHORIZED",
         message: "يرجى تسجيل الدخول للمتابعة.",
+        request_id: requestId,
       },
       { status: 401 },
     );
+    res.headers.set(REQUEST_ID_HEADER, requestId);
+    return res;
   }
 
-  try {
-    let refreshed: AuthTokensResponse | null = null;
-    let res = accessToken ? await fetchCurrentUser(accessToken) : null;
+  // Never refresh here: the browser refreshes through /api/auth/refresh.
+  if (refreshToken && !isAccessTokenUsable(accessToken)) {
+    return tokenExpiredResponse(requestId);
+  }
+  if (!isAccessTokenUsable(accessToken)) {
+    return sessionEndedResponse(request, requestId, "SESSION_EXPIRED", true);
+  }
 
-    if ((!res || res.status === 401) && refreshToken) {
-      refreshed = await refreshBackendTokens(refreshToken);
-      if (!refreshed) {
-        const failed = NextResponse.json(
-          {
-            success: false,
-            error_code: "UNAUTHORIZED",
-            message: "انتهت جلستك، يرجى تسجيل الدخول مرة أخرى.",
-          },
-          { status: 401 },
-        );
-        clearAuthCookies(failed, request, true);
-        return failed;
-      }
-      res = await fetchCurrentUser(refreshed.access_token);
-    }
-
-    if (!res || !res.ok) {
-      const status = res?.status ?? 401;
-      const errJson = res
-        ? await res.json().catch(() => null)
-        : {
-            success: false,
-            error_code: "UNAUTHORIZED",
-            message: "يرجى تسجيل الدخول للمتابعة.",
-          };
-      const failed = NextResponse.json(
-        errJson ?? {
-          success: false,
-          error_code: "UNAUTHORIZED",
-          message: "يرجى تسجيل الدخول للمتابعة.",
-        },
-        { status },
-      );
-      if (status === 401) {
-        clearAuthCookies(failed, request, Boolean(accessToken || refreshToken));
-      }
-      return failed;
-    }
-
-    const json = (await res.json()) as {
-      success?: boolean;
-      data?: UserProfile;
-    };
-
-    const response = NextResponse.json(
-      { user: json.data ?? null },
-      { status: 200 },
-    );
-    if (refreshed) {
-      setAuthCookies(response, request, {
-        access_token: refreshed.access_token,
-        refresh_token: refreshed.refresh_token,
-        role: refreshed.user.platform_role,
-      });
-    }
-    return response;
-  } catch {
-    return NextResponse.json(
-      {
-        success: false,
-        error_code: "NETWORK_ERROR",
-        message: "تعذر جلب بيانات الحساب حالياً.",
+  const result = await callBackendJson(
+    "/me",
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/json",
       },
-      { status: 503 },
+    },
+    requestId,
+  );
+
+  if (result.kind !== "response") {
+    return failureResponse(result, requestId, ROUTE);
+  }
+
+  if (result.status === 401) {
+    if (refreshToken && isAccessTokenRejection(result.json.error_code)) {
+      return tokenExpiredResponse(requestId);
+    }
+    return sessionEndedResponse(request, requestId, "SESSION_EXPIRED", true);
+  }
+
+  if (!result.ok || !result.json.success) {
+    return backendErrorResponse(
+      result.ok ? 502 : result.status,
+      result.json,
+      requestId,
+      ROUTE,
     );
   }
+
+  const res = NextResponse.json(
+    { user: (result.json.data as UserProfile | undefined) ?? null },
+    { status: 200 },
+  );
+  res.headers.set(REQUEST_ID_HEADER, requestId);
+  res.headers.set("Cache-Control", "no-store");
+  return res;
 }

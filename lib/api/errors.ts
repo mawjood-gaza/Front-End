@@ -18,6 +18,15 @@ export const API_ERROR_MESSAGES: Record<string, string> = {
   INVALID_WORKING_HOURS: "تأكد من ساعات العمل بحيث يكون وقت الإغلاق بعد وقت الفتح.",
   STORE_ALREADY_EXISTS: "طلبك واصل من أول مرة.",
   DUPLICATE_OFFER: "هالمنتج موجود بقائمتك من قبل.",
+  TOKEN_EXPIRED: "انتهت جلستك، يرجى تسجيل الدخول مرة أخرى.",
+  SESSION_EXPIRED: "انتهت جلستك، يرجى تسجيل الدخول مرة أخرى.",
+  INVALID_REFRESH_TOKEN: "انتهت جلستك، يرجى تسجيل الدخول مرة أخرى.",
+  SERVICE_UNAVAILABLE: "الخدمة غير متاحة حالياً، حاول مرة أخرى.",
+  UPSTREAM_TIMEOUT: "انتهت مهلة الاتصال بالخادم. حاول مرة أخرى.",
+  REQUEST_TIMEOUT: "انتهت مهلة الاتصال بالخادم. يرجى المحاولة مرة أخرى.",
+  NETWORK_ERROR: "تعذر الاتصال بالخادم. تأكد من اتصالك بالإنترنت.",
+  BAD_UPSTREAM_RESPONSE: "وصل رد غير متوقع من الخادم. حاول مرة أخرى.",
+  CONFIG_ERROR: "في مشكلة بإعدادات الموقع. تواصل مع الدعم.",
 };
 
 export function getApiErrorMessage(

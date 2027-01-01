@@ -12,7 +12,7 @@ import { OtpInput } from "@/components/ui/OtpInput";
 import { PasswordField } from "@/components/ui/PasswordField";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TextField } from "@/components/ui/TextField";
-import { ApiError, apiPost } from "@/lib/api/client";
+import { ApiError, apiPost, CLIENT_TIMEOUT_MS } from "@/lib/api/client";
 import type { UserProfile } from "@/lib/api/constants";
 import type { components } from "@/lib/api/schema";
 import { beginWakeTrack } from "@/lib/api/wakeStore";
@@ -21,7 +21,7 @@ import { fetchMyStoreOrNull } from "@/lib/merchant/useStoreAccess";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RESEND_COUNTDOWN_SECONDS = 45;
-const VERIFY_TIMEOUT_MS = 60_000;
+const VERIFY_TIMEOUT_MS = CLIENT_TIMEOUT_MS;
 
 function formatCountdown(seconds: number): string {
   const mins = Math.floor(seconds / 60);

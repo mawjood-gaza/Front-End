@@ -1,10 +1,11 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import type { components } from "@/lib/api/schema";
 import {
-  fetchBackend,
-  setAuthCookies,
-  type AuthTokensResponse,
+  exchangeForSession,
+  validationErrorResponse,
 } from "@/lib/api/server";
+
+export const maxDuration = 60;
 
 type VerifyBody = {
   email?: string;
@@ -17,28 +18,14 @@ export async function POST(request: NextRequest) {
   try {
     body = (await request.json()) as VerifyBody;
   } catch {
-    return NextResponse.json(
-      {
-        success: false,
-        error_code: "VALIDATION_ERROR",
-        message: "صيغة البيانات المرسلة غير صالحة.",
-      },
-      { status: 400 },
-    );
+    return validationErrorResponse("صيغة البيانات المرسلة غير صالحة.");
   }
 
   const email = body.email?.trim() ?? "";
   const code = body.code?.trim() ?? "";
 
   if (!email || !code) {
-    return NextResponse.json(
-      {
-        success: false,
-        error_code: "VALIDATION_ERROR",
-        message: "يرجى إدخال الإيميل ورمز التحقق.",
-      },
-      { status: 400 },
-    );
+    return validationErrorResponse("يرجى إدخال الإيميل ورمز التحقق.");
   }
 
   const payload: components["schemas"]["VerifyEmailOtpDto"] = {
@@ -49,44 +36,10 @@ export async function POST(request: NextRequest) {
     device_label: "Mawjood Web",
   };
 
-  try {
-    const backendRes = await fetchBackend("/auth/email-otp/verify", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-
-    const json = (await backendRes.json()) as {
-      success?: boolean;
-      data?: AuthTokensResponse;
-      error_code?: string;
-      message?: string;
-      details?: string[];
-    };
-
-    if (!backendRes.ok || !json.success || !json.data) {
-      return NextResponse.json(json, { status: backendRes.status || 401 });
-    }
-
-    const { access_token, refresh_token, user } = json.data;
-    const response = NextResponse.json({ user }, { status: 200 });
-    setAuthCookies(response, request, {
-      access_token,
-      refresh_token,
-      role: user.platform_role,
-    });
-    return response;
-  } catch {
-    return NextResponse.json(
-      {
-        success: false,
-        error_code: "NETWORK_ERROR",
-        message: "تعذر الاتصال بخادم المصادقة.",
-      },
-      { status: 503 },
-    );
-  }
+  return exchangeForSession(request, {
+    route: "auth/verify-email",
+    backendPath: "/auth/email-otp/verify",
+    payload,
+    buildBody: (tokens) => ({ user: tokens.user }),
+  });
 }

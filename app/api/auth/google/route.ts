@@ -1,10 +1,11 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import type { components } from "@/lib/api/schema";
 import {
-  fetchBackend,
-  setAuthCookies,
-  type AuthTokensResponse,
+  exchangeForSession,
+  validationErrorResponse,
 } from "@/lib/api/server";
+
+export const maxDuration = 60;
 
 type GoogleBody = {
   id_token?: string;
@@ -16,26 +17,12 @@ export async function POST(request: NextRequest) {
   try {
     body = (await request.json()) as GoogleBody;
   } catch {
-    return NextResponse.json(
-      {
-        success: false,
-        error_code: "VALIDATION_ERROR",
-        message: "بيانات المصادقة غير صالحة.",
-      },
-      { status: 400 },
-    );
+    return validationErrorResponse("بيانات المصادقة غير صالحة.");
   }
 
   const idToken = body.id_token?.trim() ?? "";
   if (!idToken) {
-    return NextResponse.json(
-      {
-        success: false,
-        error_code: "VALIDATION_ERROR",
-        message: "رمز Google غير متوفر.",
-      },
-      { status: 400 },
-    );
+    return validationErrorResponse("رمز Google غير متوفر.");
   }
 
   const payload: components["schemas"]["GoogleAuthDto"] = {
@@ -44,43 +31,10 @@ export async function POST(request: NextRequest) {
     device_label: "Mawjood Web",
   };
 
-  try {
-    const backendRes = await fetchBackend("/auth/google", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-
-    const json = (await backendRes.json()) as {
-      success?: boolean;
-      data?: AuthTokensResponse;
-      error_code?: string;
-      message?: string;
-    };
-
-    if (!backendRes.ok || !json.success || !json.data) {
-      return NextResponse.json(json, { status: backendRes.status || 401 });
-    }
-
-    const { access_token, refresh_token, user } = json.data;
-    const response = NextResponse.json({ user }, { status: 200 });
-    setAuthCookies(response, request, {
-      access_token,
-      refresh_token,
-      role: user.platform_role,
-    });
-    return response;
-  } catch {
-    return NextResponse.json(
-      {
-        success: false,
-        error_code: "NETWORK_ERROR",
-        message: "تعذر الاتصال بخادم المصادقة.",
-      },
-      { status: 503 },
-    );
-  }
+  return exchangeForSession(request, {
+    route: "auth/google",
+    backendPath: "/auth/google",
+    payload,
+    buildBody: (tokens) => ({ user: tokens.user }),
+  });
 }

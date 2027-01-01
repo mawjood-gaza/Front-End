@@ -51,3 +51,29 @@ export function beginWakeTrack(): () => void {
 export function useServerWaking(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
+
+// Service unavailable: set when a session refresh could not reach the backend.
+// Cookies are kept; the banner offers a retry.
+let serviceUnavailable = false;
+const unavailableListeners = new Set<() => void>();
+
+function subscribeUnavailable(listener: () => void): () => void {
+  unavailableListeners.add(listener);
+  return () => {
+    unavailableListeners.delete(listener);
+  };
+}
+
+export function setServiceUnavailable(value: boolean) {
+  if (serviceUnavailable === value) return;
+  serviceUnavailable = value;
+  unavailableListeners.forEach((listener) => listener());
+}
+
+export function useServiceUnavailable(): boolean {
+  return useSyncExternalStore(
+    subscribeUnavailable,
+    () => serviceUnavailable,
+    () => false,
+  );
+}

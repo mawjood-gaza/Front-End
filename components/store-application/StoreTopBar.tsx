@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { STORE_DRAFT_STORAGE_KEY } from "@/components/store-application/types";
+import { logout } from "@/lib/api/logout";
 
 export function StoreTopBar({
   hasUnsavedData = false,
@@ -21,10 +22,9 @@ export function StoreTopBar({
   async function performLogout() {
     if (loggingOut) return;
     setLoggingOut(true);
+    let backendConfirmed = false;
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // Proceed to login even if backend logout fails
+      ({ backendConfirmed } = await logout());
     } finally {
       try {
         localStorage.removeItem(STORE_DRAFT_STORAGE_KEY);
@@ -32,7 +32,9 @@ export function StoreTopBar({
         // Ignore storage errors
       }
       queryClient.clear();
-      router.replace("/login");
+      router.replace(
+        backendConfirmed ? "/login" : "/login?reason=logout_unconfirmed",
+      );
       router.refresh();
     }
   }
