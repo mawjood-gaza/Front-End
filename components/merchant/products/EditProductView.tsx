@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
+import { isDevMockMode } from "@/lib/mock/guard";
 import { AuthAlert } from "@/components/auth/AuthAlert";
 import {
   CheckCircleIcon,
@@ -1110,7 +1111,7 @@ function EditProductContent({
 export function EditProductView({ offerId }: { offerId: string }) {
   const searchParams = useSearchParams();
   const isDev = process.env.NODE_ENV !== "production";
-  const isMocked = isDev && searchParams.has("mock");
+  const isMocked = isDevMockMode(searchParams);
   const mockFail = isDev
     ? parseEditMockFailMode(searchParams.get("mockFail"))
     : null;

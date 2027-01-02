@@ -5,6 +5,7 @@ import {
 } from "@/components/store-application/types";
 import type { components } from "@/lib/api/schema";
 import { endDateToReturnDate } from "@/lib/merchant/closureDates";
+import { isDevMockMode } from "@/lib/mock/guard";
 
 type ExceptionalClosureDto = components["schemas"]["ExceptionalClosureDto"];
 
@@ -47,7 +48,7 @@ export function parseStoreMockFlags(searchParams: {
   }
 
   const rawMock = searchParams.get("mock");
-  const isMocked = searchParams.has("mock");
+  const isMocked = isDevMockMode(searchParams);
   let scenario: StoreMockScenario | null = null;
   if (isMocked) {
     if (

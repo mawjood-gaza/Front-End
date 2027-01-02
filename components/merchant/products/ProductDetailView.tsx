@@ -27,6 +27,7 @@ import {
   formatArabicDateTime,
   formatOfferDecisionTime,
 } from "@/lib/format/date";
+import { isDevMockMode } from "@/lib/mock/guard";
 import {
   getOfferStatusVariant,
   parseMockFailMode,
@@ -76,7 +77,10 @@ export function ProductDetailView({ offerId }: { offerId: string }) {
   const pathname = usePathname();
   const toast = useToast();
 
-  const mockMode = parseProductsMockMode(searchParams.get("mock"));
+  const hasAnyDevMock = isDevMockMode(searchParams);
+  const mockMode =
+    parseProductsMockMode(searchParams.get("mock")) ??
+    (hasAnyDevMock ? "1" : null);
   const mockFail = parseMockFailMode(searchParams.get("mockFail"));
   const isMocked = Boolean(mockMode);
   const activeTab = parseDetailTab(searchParams.get("tab"));

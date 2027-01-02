@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   BellIcon,
@@ -8,11 +8,14 @@ import {
   ShieldIcon,
 } from "@/components/icons/MawjoodIcons";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { isDevMockEnabled } from "@/lib/admin/storeApplications";
 import { adminShellMock } from "@/lib/mock/shell";
 import { adminAllRoutes, getRouteTitle } from "@/lib/nav";
 
 export function AdminHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const isMock = isDevMockEnabled(searchParams.get("mock"));
   const [notifOpen, setNotifOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
 
@@ -74,7 +77,7 @@ export function AdminHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
           className="relative inline-flex size-[44px] cursor-pointer items-center justify-center rounded-md border border-border-default bg-surface-default text-text-primary transition-colors hover:bg-background-secondary"
         >
           <BellIcon />
-          {adminShellMock.hasUnreadNotifications && (
+          {isMock && adminShellMock.hasUnreadNotifications && (
             <span className="absolute start-[10px] top-[8px] size-[9px] rounded-full bg-status-unavailable" />
           )}
         </button>

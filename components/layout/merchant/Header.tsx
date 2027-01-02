@@ -14,6 +14,8 @@ import {
 } from "@/components/icons/MawjoodIcons";
 import type { AreaDto } from "@/components/store-application/types";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { ConfirmDialog } from "@/components/ui/Dialog";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { apiGet } from "@/lib/api/client";
 import { logoutAndRedirect } from "@/lib/api/logout";
 import { useMe } from "@/lib/hooks/useMe";
@@ -22,6 +24,55 @@ import { useUnreadNotificationsCount } from "@/lib/merchant/useNotifications";
 import { useStoreAccess } from "@/lib/merchant/useStoreAccess";
 import { merchantShellMock } from "@/lib/mock/shell";
 import { getRouteTitle, merchantAllRoutes } from "@/lib/nav";
+
+function getInitials(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return "م";
+  const parts = trimmed.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`;
+  }
+  return Array.from(trimmed)[0] ?? "م";
+}
+
+function StoreAvatar({
+  src,
+  alt,
+  size,
+  roundedClassName,
+}: {
+  src: string | null;
+  alt: string;
+  size: number;
+  roundedClassName: string;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = Boolean(src && failedSrc !== src);
+
+  if (showImage && src) {
+    return (
+      <Image
+        src={src}
+        alt={alt}
+        width={size}
+        height={size}
+        onError={() => setFailedSrc(src)}
+        className={`shrink-0 object-cover ${roundedClassName}`}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-label={alt}
+      className={`inline-flex shrink-0 items-center justify-center bg-surface-product text-label-lg text-text-primary ${roundedClassName}`}
+      style={{ width: size, height: size }}
+    >
+      {getInitials(alt)}
+    </span>
+  );
+}
 
 export function MerchantHeader({
   isLocked = false,
@@ -32,10 +83,12 @@ export function MerchantHeader({
   const searchParams = useSearchParams();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { store, isMocked } = useStoreAccess();
-  const { data: me } = useMe(!isMocked);
+  const { store, isLoading: storeLoading, isMocked } = useStoreAccess();
+  const { data: me, isLoading: meLoading } = useMe(!isMocked);
   const unreadNotifications = useUnreadNotificationsCount({ poll: true }) ?? 0;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const areasQuery = useQuery<AreaDto[]>({
@@ -53,24 +106,30 @@ export function MerchantHeader({
       : importStep === "video"
         ? "استيراد من فيديو"
         : getRouteTitle(pathname, merchantAllRoutes);
-  const storeName = store?.name || me?.full_name || merchantShellMock.storeName;
+
+  const isIdentityLoading = !isMocked && (storeLoading || (meLoading && !store));
+  const storeName = isMocked
+    ? store?.name || merchantShellMock.storeName
+    : store?.name || me?.full_name || "";
 
   const rawStoreImg: unknown = store?.image_url;
   const rawAvatar: unknown = me?.avatar_url;
   const storeAvatar =
     typeof rawStoreImg === "string" && rawStoreImg.trim().length > 0
-      ? rawStoreImg
+      ? rawStoreImg.trim()
       : typeof rawAvatar === "string" && rawAvatar.trim().length > 0
-        ? rawAvatar
-        : merchantShellMock.storeAvatar;
+        ? rawAvatar.trim()
+        : isMocked
+          ? merchantShellMock.storeAvatar
+          : null;
 
   const storeAreaId = store?.area_id;
   const storeArea = useMemo(() => {
-    if (!storeAreaId) return merchantShellMock.area;
+    if (isMocked) return merchantShellMock.area;
+    if (!storeAreaId) return "";
     const matched = (areasQuery.data ?? []).find((a) => a.id === storeAreaId);
     if (matched?.name_ar) return `${matched.name_ar}، غزة`;
-    if (isMocked) return merchantShellMock.area;
-    return merchantShellMock.area;
+    return "";
   }, [areasQuery.data, isMocked, storeAreaId]);
 
   useEffect(() => {
@@ -99,19 +158,22 @@ export function MerchantHeader({
   return (
     <header className="flex h-[60px] w-full shrink-0 items-center gap-2 border-b border-border-subtle bg-background-primary ps-4 pe-3 md:h-[72px] md:ps-6 md:pe-4">
       {/* Mobile compact store avatar (start/right in RTL) */}
-      <Link
-        href={isLocked ? "/merchant/store-application/status" : "/merchant/store"}
-        aria-label={storeName}
-        className="shrink-0 md:hidden"
-      >
-        <Image
-          src={storeAvatar}
-          alt={storeName}
-          width={36}
-          height={36}
-          className="size-9 rounded-sm object-cover"
-        />
-      </Link>
+      {isIdentityLoading ? (
+        <Skeleton className="size-9 shrink-0 rounded-sm md:hidden" />
+      ) : (
+        <Link
+          href={isLocked ? "/merchant/store-application/status" : "/merchant/store"}
+          aria-label={storeName || "المتجر"}
+          className="shrink-0 md:hidden"
+        >
+          <StoreAvatar
+            src={storeAvatar}
+            alt={storeName}
+            size={36}
+            roundedClassName="rounded-sm"
+          />
+        </Link>
+      )}
 
       <h1 className="min-w-0 flex-1 truncate text-start text-h2 text-text-primary">
         {title}
@@ -144,19 +206,34 @@ export function MerchantHeader({
           aria-haspopup="menu"
           className="flex h-[52px] cursor-pointer items-center gap-[10px] rounded-md ps-1 pe-[10px] py-1 transition-colors hover:bg-surface-default"
         >
-          <Image
-            src={storeAvatar}
-            alt={storeName}
-            width={44}
-            height={44}
-            className="size-[44px] shrink-0 rounded-md object-cover"
-          />
-          <span className="flex flex-col items-start whitespace-nowrap text-start">
-            <span className="text-label-lg text-text-primary">{storeName}</span>
-            <span className="text-body-sm text-text-secondary">
-              {storeArea}
-            </span>
-          </span>
+          {isIdentityLoading ? (
+            <>
+              <Skeleton className="size-[44px] shrink-0 rounded-md" />
+              <span className="flex flex-col items-start gap-1.5">
+                <Skeleton className="h-4 w-24 rounded-sm" />
+                <Skeleton className="h-3 w-16 rounded-sm" />
+              </span>
+            </>
+          ) : (
+            <>
+              <StoreAvatar
+                src={storeAvatar}
+                alt={storeName}
+                size={44}
+                roundedClassName="rounded-md"
+              />
+              <span className="flex flex-col items-start whitespace-nowrap text-start">
+                <span className="text-label-lg text-text-primary">
+                  {storeName}
+                </span>
+                {storeArea && (
+                  <span className="text-body-sm text-text-secondary">
+                    {storeArea}
+                  </span>
+                )}
+              </span>
+            </>
+          )}
           <DownIcon
             className={`size-[18px] shrink-0 text-text-primary transition-transform ${
               menuOpen ? "rotate-180" : ""
@@ -198,10 +275,7 @@ export function MerchantHeader({
               role="menuitem"
               onClick={() => {
                 setMenuOpen(false);
-                void logoutAndRedirect(
-                  (path) => router.replace(path),
-                  () => queryClient.clear(),
-                );
+                setLogoutConfirmOpen(true);
               }}
               className="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-3 py-2 text-body text-action-destructive transition-colors hover:bg-status-unavailable-surface"
             >
@@ -211,6 +285,29 @@ export function MerchantHeader({
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        onClose={() => setLogoutConfirmOpen(false)}
+        onConfirm={() => {
+          if (loggingOut) return;
+          setLoggingOut(true);
+          void logoutAndRedirect(
+            (path) => router.replace(path),
+            () => queryClient.clear(),
+            { isMocked },
+          ).finally(() => {
+            setLoggingOut(false);
+            setLogoutConfirmOpen(false);
+          });
+        }}
+        title="تسجيل الخروج"
+        description="متأكد إنك بدك تسجل خروج؟"
+        confirmLabel="تسجيل الخروج"
+        cancelLabel="إلغاء"
+        variant="destructive"
+        loading={loggingOut}
+      />
     </header>
   );
 }

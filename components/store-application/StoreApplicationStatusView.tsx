@@ -30,12 +30,20 @@ import { useStoreAccess } from "@/lib/merchant/useStoreAccess";
 
 export function StoreApplicationStatusView() {
   const router = useRouter();
-  const { data: me, isLoading: meLoading } = useMe();
-  const { state, store, isLoading: accessLoading, isMocked } = useStoreAccess();
+  const {
+    state,
+    store,
+    isLoading: accessLoading,
+    isError: accessError,
+    isConfirmedNoStore,
+    isMocked,
+  } = useStoreAccess();
+  const { data: me, isLoading: meLoading } = useMe(!isMocked);
   const [showDetails, setShowDetails] = useState(false);
 
   const categoriesQuery = useQuery<CategoryDto[]>({
     queryKey: ["public", "categories", "tree"],
+    enabled: !isMocked,
     staleTime: 10 * 60 * 1000,
     queryFn: () =>
       apiGet<CategoryDto[]>("/categories", { query: { tree: true } }),
@@ -43,6 +51,7 @@ export function StoreApplicationStatusView() {
 
   const areasQuery = useQuery<AreaDto[]>({
     queryKey: ["public", "areas"],
+    enabled: !isMocked,
     staleTime: 10 * 60 * 1000,
     queryFn: () => apiGet<AreaDto[]>("/areas"),
   });
@@ -60,11 +69,11 @@ export function StoreApplicationStatusView() {
   }, [me, isMocked, router]);
 
   useEffect(() => {
-    if (accessLoading || isMocked) return;
-    if (state === "no_store") {
+    if (accessLoading || accessError || isMocked) return;
+    if (isConfirmedNoStore) {
       router.replace("/merchant/store-application");
     }
-  }, [accessLoading, isMocked, router, state]);
+  }, [accessError, accessLoading, isConfirmedNoStore, isMocked, router]);
 
   const storeAreaId = store?.area_id;
   const areaName = useMemo(() => {
@@ -92,7 +101,7 @@ export function StoreApplicationStatusView() {
   if ((!isMocked && meLoading) || accessLoading || !store) {
     return (
       <div className="flex min-h-screen w-full flex-col bg-background-primary text-text-primary">
-        <StoreTopBar />
+        <StoreTopBar isMocked={isMocked} />
         <main className="mx-auto flex w-full max-w-[720px] flex-1 flex-col px-4 py-6 md:py-8">
           <div className="flex flex-col gap-5 rounded-md border border-border-subtle bg-surface-default p-6">
             <div className="flex items-center gap-4">
@@ -122,7 +131,7 @@ export function StoreApplicationStatusView() {
 
     return (
       <div className="flex min-h-screen w-full flex-col bg-background-primary text-text-primary">
-        <StoreTopBar />
+        <StoreTopBar isMocked={isMocked} />
         <main className="mx-auto flex w-full max-w-[720px] flex-1 flex-col px-4 py-6 md:py-8">
           <div className="flex w-full flex-col gap-5 rounded-md border border-border-subtle bg-surface-default p-4 md:p-6">
             <div className="flex flex-col gap-1 text-start">
@@ -170,7 +179,7 @@ export function StoreApplicationStatusView() {
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background-primary text-text-primary">
-      <StoreTopBar />
+      <StoreTopBar isMocked={isMocked} />
 
       <main className="mx-auto flex w-full max-w-[720px] flex-1 flex-col px-4 py-6 md:py-8">
         <div className="flex w-full flex-col gap-5 rounded-md border border-border-subtle bg-surface-default p-4 md:p-6">

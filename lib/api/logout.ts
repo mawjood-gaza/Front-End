@@ -9,6 +9,8 @@ import {
 export type LogoutOptions = {
   /** Sign out every device. Only pass true when the user chose it explicitly. */
   allDevices?: boolean;
+  /** Dev mock mode: never contact /api/auth/logout. */
+  isMocked?: boolean;
 };
 
 export type LogoutResult = {
@@ -53,6 +55,10 @@ async function logoutLocally(): Promise<LogoutResult> {
  * in every case.
  */
 export async function logout(options: LogoutOptions = {}): Promise<LogoutResult> {
+  if (options.isMocked) {
+    return { backendConfirmed: true };
+  }
+
   const body = { all_devices: options.allDevices === true };
 
   try {

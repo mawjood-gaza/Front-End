@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BellIcon,
@@ -16,9 +16,11 @@ import {
   StoreIcon,
   UploadIcon,
 } from "@/components/icons/MawjoodIcons";
+import { ConfirmDialog } from "@/components/ui/Dialog";
 import { logoutAndRedirect } from "@/lib/api/logout";
 import { useOverlayDialog } from "@/lib/hooks/useOverlayDialog";
 import { useMerchantShellCounts } from "@/lib/merchant/useMerchantOverview";
+import { isDevMockMode } from "@/lib/mock/guard";
 
 const MORE_SHEET_ITEMS = [
   {
@@ -61,11 +63,15 @@ export function MerchantMobileNav({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
+  const isMocked = isDevMockMode(searchParams);
   const counts = useMerchantShellCounts(!isLocked);
   const myProductsCount = counts?.needsConfirmation ?? 0;
   const opportunitiesCount = counts?.newOpportunities ?? 0;
   const [moreOpen, setMoreOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
 
   const closeSheet = useCallback(() => {
@@ -309,10 +315,7 @@ export function MerchantMobileNav({
                 type="button"
                 onClick={() => {
                   closeSheet();
-                  void logoutAndRedirect(
-                    (path) => router.replace(path),
-                    () => queryClient.clear(),
-                  );
+                  setLogoutConfirmOpen(true);
                 }}
                 className="flex h-[52px] w-full cursor-pointer items-center gap-3 rounded-sm border-t border-border-subtle px-1 text-text-primary transition-colors hover:text-action-destructive"
               >
@@ -325,6 +328,29 @@ export function MerchantMobileNav({
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        onClose={() => setLogoutConfirmOpen(false)}
+        onConfirm={() => {
+          if (loggingOut) return;
+          setLoggingOut(true);
+          void logoutAndRedirect(
+            (path) => router.replace(path),
+            () => queryClient.clear(),
+            { isMocked },
+          ).finally(() => {
+            setLoggingOut(false);
+            setLogoutConfirmOpen(false);
+          });
+        }}
+        title="تسجيل الخروج"
+        description="متأكد إنك بدك تسجل خروج؟"
+        confirmLabel="تسجيل الخروج"
+        cancelLabel="إلغاء"
+        variant="destructive"
+        loading={loggingOut}
+      />
     </>
   );
 }

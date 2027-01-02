@@ -19,6 +19,9 @@ import { resolveMerchantDestination } from "@/lib/merchant/useStoreAccess";
 
 const REGISTER_TIMEOUT_MS = CLIENT_TIMEOUT_MS;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const GOOGLE_AUTH_ENABLED = Boolean(
+  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim(),
+);
 export const PENDING_VERIFY_EMAIL_KEY = "mawjood_pending_verify_email";
 
 function containsArabic(text?: string): boolean {
@@ -344,32 +347,36 @@ export function RegisterForm() {
             : "إنشاء الحساب"}
       </Button>
 
-      <div className="flex w-full items-center gap-3">
-        <span className="h-px flex-1 bg-border-default" />
-        <span className="text-body-sm text-text-secondary">أو</span>
-        <span className="h-px flex-1 bg-border-default" />
-      </div>
+      {GOOGLE_AUTH_ENABLED && (
+        <>
+          <div className="flex w-full items-center gap-3">
+            <span className="h-px flex-1 bg-border-default" />
+            <span className="text-body-sm text-text-secondary">أو</span>
+            <span className="h-px flex-1 bg-border-default" />
+          </div>
 
-      <button
-        type="button"
-        onClick={handleGoogleClick}
-        disabled={loading || googleLoading}
-        aria-busy={googleLoading || undefined}
-        className="flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-md border border-provider-google-border bg-provider-google-surface px-4 text-button text-provider-google-text transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-60"
-      >
-        {googleLoading ? (
-          <Spinner size="md" />
-        ) : (
-          <Image
-            src="/images/google-g.svg"
-            alt=""
-            width={20}
-            height={20}
-            className="size-5 shrink-0"
-          />
-        )}
-        <span>المتابعة باستخدام Google</span>
-      </button>
+          <button
+            type="button"
+            onClick={handleGoogleClick}
+            disabled={loading || googleLoading}
+            aria-busy={googleLoading || undefined}
+            className="flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-md border border-provider-google-border bg-provider-google-surface px-4 text-button text-provider-google-text transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-60"
+          >
+            {googleLoading ? (
+              <Spinner size="md" />
+            ) : (
+              <Image
+                src="/images/google-g.svg"
+                alt=""
+                width={20}
+                height={20}
+                className="size-5 shrink-0"
+              />
+            )}
+            <span>المتابعة باستخدام Google</span>
+          </button>
+        </>
+      )}
 
       <div className="flex w-full items-center justify-center gap-1 pt-1">
         <span className="text-body text-text-secondary">عندك حساب؟</span>

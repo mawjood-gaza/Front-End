@@ -15,18 +15,14 @@ import type { UserProfile } from "@/lib/api/constants";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { logout } from "@/lib/api/logout";
 import { beginWakeTrack } from "@/lib/api/wakeStore";
+import { resolveSafeNextForRole, sanitizeNext } from "@/lib/auth/safeNext";
 import { useMe } from "@/lib/hooks/useMe";
 import { resolveMerchantDestination } from "@/lib/merchant/useStoreAccess";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function sanitizeNext(raw: string | null): string | null {
-  if (!raw) return null;
-  if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("://")) {
-    return null;
-  }
-  return raw;
-}
+const GOOGLE_AUTH_ENABLED = Boolean(
+  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim(),
+);
 
 function containsArabic(text?: string): boolean {
   return Boolean(text && /[\u0600-\u06FF]/.test(text));
@@ -120,9 +116,7 @@ export function SignInForm() {
         }
       });
     } else if (me.platform_role === "ADMIN") {
-      const target =
-        safeNext && safeNext.startsWith("/admin") ? safeNext : "/admin";
-      router.replace(target);
+      router.replace(resolveSafeNextForRole(safeNext, "ADMIN"));
     }
     return () => {
       cancelled = true;
@@ -268,9 +262,7 @@ export function SignInForm() {
 
       queryClient.setQueryData(["auth", "me"], loggedUser);
       if (loggedUser.platform_role === "ADMIN") {
-        const target =
-          safeNext && safeNext.startsWith("/admin") ? safeNext : "/admin";
-        router.replace(target);
+        router.replace(resolveSafeNextForRole(safeNext, "ADMIN"));
       } else if (!loggedUser.email_verified) {
         router.replace("/verify-email");
       } else {
@@ -385,32 +377,36 @@ export function SignInForm() {
 
       {!isAdminMode && (
         <>
-          <div className="flex w-full items-center gap-3">
-            <span className="h-px flex-1 bg-border-default" />
-            <span className="text-body-sm text-text-secondary">أو</span>
-            <span className="h-px flex-1 bg-border-default" />
-          </div>
+          {GOOGLE_AUTH_ENABLED && (
+            <>
+              <div className="flex w-full items-center gap-3">
+                <span className="h-px flex-1 bg-border-default" />
+                <span className="text-body-sm text-text-secondary">أو</span>
+                <span className="h-px flex-1 bg-border-default" />
+              </div>
 
-          <button
-            type="button"
-            onClick={handleGoogleClick}
-            disabled={loading || googleLoading}
-            aria-busy={googleLoading || undefined}
-            className="flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-md border border-provider-google-border bg-provider-google-surface px-4 text-button text-provider-google-text transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-60"
-          >
-            {googleLoading ? (
-              <Spinner size="md" />
-            ) : (
-              <Image
-                src="/images/google-g.svg"
-                alt=""
-                width={20}
-                height={20}
-                className="size-5 shrink-0"
-              />
-            )}
-            <span>المتابعة باستخدام Google</span>
-          </button>
+              <button
+                type="button"
+                onClick={handleGoogleClick}
+                disabled={loading || googleLoading}
+                aria-busy={googleLoading || undefined}
+                className="flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-md border border-provider-google-border bg-provider-google-surface px-4 text-button text-provider-google-text transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-60"
+              >
+                {googleLoading ? (
+                  <Spinner size="md" />
+                ) : (
+                  <Image
+                    src="/images/google-g.svg"
+                    alt=""
+                    width={20}
+                    height={20}
+                    className="size-5 shrink-0"
+                  />
+                )}
+                <span>المتابعة باستخدام Google</span>
+              </button>
+            </>
+          )}
 
           <div className="flex w-full items-center justify-center gap-1 pt-1">
             <span className="text-body text-text-secondary">

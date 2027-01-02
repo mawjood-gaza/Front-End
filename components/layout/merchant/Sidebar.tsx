@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LockIcon,
@@ -12,10 +12,12 @@ import {
   NavIcon,
   PanelIcon,
 } from "@/components/icons/MawjoodIcons";
+import { ConfirmDialog } from "@/components/ui/Dialog";
 import { logoutAndRedirect } from "@/lib/api/logout";
 import { useOverlayDialog } from "@/lib/hooks/useOverlayDialog";
 import { useMerchantShellCounts } from "@/lib/merchant/useMerchantOverview";
 import { useUnreadNotificationsCount } from "@/lib/merchant/useNotifications";
+import { isDevMockMode } from "@/lib/mock/guard";
 import type { MerchantBadgeKey } from "@/lib/mock/shell";
 import {
   merchantBottomNav,
@@ -139,15 +141,15 @@ function MerchantSidebarContent({
   isLocked,
   onToggleCollapse,
   onNavigate,
+  onRequestLogout,
 }: {
   collapsed: boolean;
   isLocked: boolean;
   onToggleCollapse: () => void;
   onNavigate?: () => void;
+  onRequestLogout: () => void;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const queryClient = useQueryClient();
   const counts = useMerchantShellCounts(!isLocked);
 
   const unreadNotifications = useUnreadNotificationsCount();
@@ -243,10 +245,7 @@ function MerchantSidebarContent({
             type="button"
             onClick={() => {
               onNavigate?.();
-              void logoutAndRedirect(
-                (path) => router.replace(path),
-                () => queryClient.clear(),
-              );
+              onRequestLogout();
             }}
             aria-label="تسجيل الخروج"
             title="تسجيل الخروج"
@@ -259,10 +258,7 @@ function MerchantSidebarContent({
             type="button"
             onClick={() => {
               onNavigate?.();
-              void logoutAndRedirect(
-                (path) => router.replace(path),
-                () => queryClient.clear(),
-              );
+              onRequestLogout();
             }}
             className="flex h-12 w-full shrink-0 cursor-pointer items-center gap-3 rounded-md ps-[14px] pe-3 text-text-inverse-muted transition-colors hover:bg-surface-header-control/60 hover:text-text-inverse"
           >
@@ -284,9 +280,19 @@ export function MerchantSidebar({
 }: {
   isLocked?: boolean;
 }) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
+  const isMocked = isDevMockMode(searchParams);
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
   const [tabletOverlayOpen, setTabletOverlayOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const drawerRef = useRef<HTMLElement>(null);
+
+  const openLogoutConfirm = useCallback(() => {
+    setLogoutConfirmOpen(true);
+  }, []);
 
   const closeTabletOverlay = useCallback(() => {
     setTabletOverlayOpen(false);
@@ -321,6 +327,7 @@ export function MerchantSidebar({
           collapsed
           isLocked={isLocked}
           onToggleCollapse={() => setTabletOverlayOpen(true)}
+          onRequestLogout={openLogoutConfirm}
         />
       </aside>
 
@@ -345,6 +352,7 @@ export function MerchantSidebar({
               isLocked={isLocked}
               onToggleCollapse={closeTabletOverlay}
               onNavigate={closeTabletOverlay}
+              onRequestLogout={openLogoutConfirm}
             />
           </aside>
         </div>
@@ -363,8 +371,32 @@ export function MerchantSidebar({
           collapsed={desktopCollapsed}
           isLocked={isLocked}
           onToggleCollapse={() => setDesktopCollapsed((prev) => !prev)}
+          onRequestLogout={openLogoutConfirm}
         />
       </aside>
+
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        onClose={() => setLogoutConfirmOpen(false)}
+        onConfirm={() => {
+          if (loggingOut) return;
+          setLoggingOut(true);
+          void logoutAndRedirect(
+            (path) => router.replace(path),
+            () => queryClient.clear(),
+            { isMocked },
+          ).finally(() => {
+            setLoggingOut(false);
+            setLogoutConfirmOpen(false);
+          });
+        }}
+        title="تسجيل الخروج"
+        description="متأكد إنك بدك تسجل خروج؟"
+        confirmLabel="تسجيل الخروج"
+        cancelLabel="إلغاء"
+        variant="destructive"
+        loading={loggingOut}
+      />
     </>
   );
 }

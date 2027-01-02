@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server";
 import type { components } from "@/lib/api/schema";
 import {
   exchangeForSession,
+  newRequestId,
+  requireSameOrigin,
   validationErrorResponse,
 } from "@/lib/api/server";
 
@@ -14,6 +16,13 @@ type RegisterBody = {
 };
 
 export async function POST(request: NextRequest) {
+  const originError = requireSameOrigin(
+    request,
+    newRequestId(),
+    "auth/register",
+  );
+  if (originError) return originError;
+
   let body: RegisterBody;
   try {
     body = (await request.json()) as RegisterBody;

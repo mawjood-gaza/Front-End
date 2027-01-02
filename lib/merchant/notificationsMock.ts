@@ -18,31 +18,25 @@ const DETAIL_MODES = ["detail", "val", "fill", "load", "fail", "sent", "done"] a
 export type NotificationsMockMode = (typeof LIST_MODES)[number];
 export type ClarificationMockMode = (typeof DETAIL_MODES)[number];
 
+import { isDevMockMode } from "@/lib/mock/guard";
+
 type ParamsReader = {
   get: (key: string) => string | null;
   has: (key: string) => boolean;
 };
 
-/** Any ?mock or ?mockState keeps the page off the real server. */
-function isDevMocked(params: ParamsReader): boolean {
-  return (
-    process.env.NODE_ENV !== "production" &&
-    (params.has("mock") || params.has("mockState"))
-  );
-}
-
 /** Null in production. An unknown mode is "list", never the real server. */
 export function parseNotificationsMock(
   params: ParamsReader,
 ): NotificationsMockMode | null {
-  if (!isDevMocked(params)) return null;
+  if (!isDevMockMode(params)) return null;
   return LIST_MODES.find((m) => m === params.get("mock")) ?? "list";
 }
 
 export function parseClarificationMock(
   params: ParamsReader,
 ): ClarificationMockMode | null {
-  if (!isDevMocked(params)) return null;
+  if (!isDevMockMode(params)) return null;
   return DETAIL_MODES.find((m) => m === params.get("mock")) ?? "detail";
 }
 

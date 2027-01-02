@@ -4,6 +4,7 @@ import {
   backendErrorResponse,
   callBackendJson,
   failureResponse,
+  getClientIp,
   isAccessTokenRejection,
   isAccessTokenUsable,
   newRequestId,
@@ -11,6 +12,7 @@ import {
   REQUEST_ID_HEADER,
   sessionEndedResponse,
   tokenExpiredResponse,
+  withClientIp,
   type UserProfile,
 } from "@/lib/api/server";
 
@@ -34,6 +36,7 @@ export async function GET(request: NextRequest) {
       { status: 401 },
     );
     res.headers.set(REQUEST_ID_HEADER, requestId);
+    res.headers.set("Cache-Control", "no-store");
     return res;
   }
 
@@ -49,10 +52,13 @@ export async function GET(request: NextRequest) {
     "/me",
     {
       method: "GET",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        Accept: "application/json",
-      },
+      headers: withClientIp(
+        new Headers({
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/json",
+        }),
+        getClientIp(request),
+      ),
     },
     requestId,
   );

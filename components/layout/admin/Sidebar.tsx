@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LogoutIcon,
@@ -14,7 +14,10 @@ import {
 } from "@/components/icons/MawjoodIcons";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { logoutAndRedirect } from "@/lib/api/logout";
-import { useAdminPendingStoreCount } from "@/lib/admin/storeApplications";
+import {
+  isDevMockEnabled,
+  useAdminPendingStoreCount,
+} from "@/lib/admin/storeApplications";
 import { useOverlayDialog } from "@/lib/hooks/useOverlayDialog";
 import { adminShellMock, type AdminBadgeKey } from "@/lib/mock/shell";
 import { adminNavGroups, type NavItem } from "@/lib/nav";
@@ -107,6 +110,8 @@ function AdminSidebarContent({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const isMock = isDevMockEnabled(searchParams.get("mock"));
   const queryClient = useQueryClient();
   const pendingStoresCount = useAdminPendingStoreCount();
 
@@ -115,6 +120,7 @@ function AdminSidebarContent({
     void logoutAndRedirect(
       (path) => router.replace(path),
       () => queryClient.clear(),
+      { isMocked: isMock },
     );
   };
 
@@ -185,8 +191,10 @@ function AdminSidebarContent({
             {group.items.map((item) => {
               const badgeValue =
                 item.badgeKey === "storeRequests"
-                  ? (pendingStoresCount ?? adminShellMock.badges.storeRequests)
-                  : item.badgeKey
+                  ? isMock
+                    ? adminShellMock.badges.storeRequests
+                    : pendingStoresCount
+                  : isMock && item.badgeKey
                     ? adminShellMock.badges[item.badgeKey]
                     : undefined;
               return (

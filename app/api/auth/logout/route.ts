@@ -4,6 +4,7 @@ import {
   ACCESS_COOKIE,
   callBackendJson,
   clearAuthCookies,
+  getClientIp,
   isAccessTokenRejection,
   isAccessTokenUsable,
   jsonHeaders,
@@ -11,7 +12,9 @@ import {
   newRequestId,
   REFRESH_COOKIE,
   REQUEST_ID_HEADER,
+  requireSameOrigin,
   tokenExpiredResponse,
+  withClientIp,
 } from "@/lib/api/server";
 
 export const maxDuration = 60;
@@ -46,6 +49,9 @@ function loggedOut(
 
 export async function POST(request: NextRequest) {
   const requestId = newRequestId();
+  const originError = requireSameOrigin(request, requestId, ROUTE);
+  if (originError) return originError;
+
   const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
 
@@ -86,8 +92,11 @@ export async function POST(request: NextRequest) {
     "/auth/logout",
     {
       method: "POST",
-      headers: jsonHeaders(
-        isAccessTokenUsable(accessToken) ? accessToken : undefined,
+      headers: withClientIp(
+        jsonHeaders(
+          isAccessTokenUsable(accessToken) ? accessToken : undefined,
+        ),
+        getClientIp(request),
       ),
       body: JSON.stringify(payload),
     },

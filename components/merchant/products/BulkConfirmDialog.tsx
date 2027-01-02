@@ -24,8 +24,18 @@ import type {
 } from "@/lib/merchant/offers";
 
 const ITEM_FAILED_TEXT = "ما تأكد. جرّب مرة ثانية.";
+const NON_RETRYABLE_ERROR_CODES = new Set([
+  "OFFER_HIDDEN_BY_ADMIN",
+  "STORE_SUSPENDED",
+  "STORE_NOT_APPROVED",
+]);
 
 type BulkPhase = "confirm" | "running" | "partial";
+
+type FailedItemInfo = {
+  reason: string;
+  code?: string;
+};
 
 export type BulkConfirmDialogProps = {
   open: boolean;
@@ -49,8 +59,10 @@ export function BulkConfirmDialog({
   const [isRetrying, setIsRetrying] = useState(false);
   const [runItems, setRunItems] = useState<MerchantOfferItem[] | null>(null);
   const [succeededSet, setSucceededSet] = useState<Record<string, boolean>>({});
-  /** Offer id to the reason it failed. */
-  const [failedSet, setFailedSet] = useState<Record<string, string>>({});
+  /** Offer id to the reason and error code it failed with. */
+  const [failedSet, setFailedSet] = useState<Record<string, FailedItemInfo>>(
+    {},
+  );
   const [activeRunningIds, setActiveRunningIds] = useState<
     Record<string, boolean>
   >({});
@@ -94,8 +106,15 @@ export function BulkConfirmDialog({
     }
     setActiveRunningIds(runningMap);
 
+    // On retry, keep any non-retryable failures that were not re-submitted.
+    const keptNonRetryable: Record<string, FailedItemInfo> = {};
     if (retryMode) {
-      setFailedSet({});
+      for (const [id, info] of Object.entries(failedSet)) {
+        if (!targetIds.includes(id)) {
+          keptNonRetryable[id] = info;
+        }
+      }
+      setFailedSet(keptNonRetryable);
     }
 
     try {
@@ -111,13 +130,15 @@ export function BulkConfirmDialog({
         nextSucceeded[id] = true;
       }
 
-      const nextFailed: Record<string, string> = {};
+      const nextFailed: Record<string, FailedItemInfo> = {
+        ...keptNonRetryable,
+      };
       for (const f of res.failed) {
         if (!nextSucceeded[f.offer_id]) {
-          nextFailed[f.offer_id] = getItemErrorMessage(
-            f.error_code,
-            ITEM_FAILED_TEXT,
-          );
+          nextFailed[f.offer_id] = {
+            reason: getItemErrorMessage(f.error_code, ITEM_FAILED_TEXT),
+            code: f.error_code,
+          };
         }
       }
 
@@ -139,10 +160,13 @@ export function BulkConfirmDialog({
       }
     } catch (err) {
       const reason = err instanceof ApiError ? err.message : ITEM_FAILED_TEXT;
-      const nextFailed: Record<string, string> = {};
+      const code = err instanceof ApiError ? err.code : undefined;
+      const nextFailed: Record<string, FailedItemInfo> = {
+        ...keptNonRetryable,
+      };
       for (const id of targetIds) {
         if (!succeededSet[id]) {
-          nextFailed[id] = reason;
+          nextFailed[id] = { reason, code };
         }
       }
       setFailedSet(nextFailed);
@@ -153,6 +177,11 @@ export function BulkConfirmDialog({
 
   const succeededCount = Object.keys(succeededSet).length;
   const failedIds = Object.keys(failedSet);
+  const retryableFailedIds = failedIds.filter((id) => {
+    const code = failedSet[id]?.code;
+    return !code || !NON_RETRYABLE_ERROR_CODES.has(code);
+  });
+  const hasRetryableFailures = retryableFailedIds.length > 0;
   const failedCount = failedIds.length;
   const retryingCount = Object.keys(activeRunningIds).length;
 
@@ -170,7 +199,9 @@ export function BulkConfirmDialog({
       : "خلّي الصفحة مفتوحة لحد ما يخلص.";
   } else if (phase === "partial") {
     title = formatBulkPartialTitle(succeededCount, failedCount);
-    description = "المنتجات اللي تأكدت انحفظت. جرّب الباقي مرة ثانية.";
+    description = hasRetryableFailures
+      ? "المنتجات اللي تأكدت انحفظت. جرّب الباقي مرة ثانية."
+      : "المنتجات اللي تأكدت انحفظت. باقي المنتجات ما بنفع نعيد تأكيدها هلأ.";
   }
 
   return (
@@ -205,15 +236,17 @@ export function BulkConfirmDialog({
           </>
         ) : phase === "partial" ? (
           <>
+            {hasRetryableFailures && (
+              <Button
+                variant="primary"
+                className="w-full md:w-auto md:flex-1"
+                onClick={() => void runBatch(retryableFailedIds, true)}
+              >
+                إعادة المحاولة للباقي
+              </Button>
+            )}
             <Button
-              variant="primary"
-              className="w-full md:w-auto md:flex-1"
-              onClick={() => void runBatch(failedIds, true)}
-            >
-              إعادة المحاولة للباقي
-            </Button>
-            <Button
-              variant="outline"
+              variant={hasRetryableFailures ? "outline" : "primary"}
               className="w-full md:w-auto md:flex-1"
               onClick={resetAndClose}
             >
@@ -226,7 +259,7 @@ export function BulkConfirmDialog({
       <div className="flex max-h-[300px] flex-col gap-2.5 overflow-y-auto py-1">
         {displayItems.map((item) => {
           const isSucceeded = Boolean(succeededSet[item.id]);
-          const failReason = failedSet[item.id];
+          const failReason = failedSet[item.id]?.reason;
           const isFailed = Boolean(failReason);
           const isItemRunning = Boolean(activeRunningIds[item.id]);
           const confirmAgeText =

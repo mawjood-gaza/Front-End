@@ -44,11 +44,12 @@ import {
   useProductImageUpload,
 } from "@/lib/merchant/useAddProduct";
 import { useStoreAccess } from "@/lib/merchant/useStoreAccess";
+import { isDevMockMode } from "@/lib/mock/guard";
 
 export function CustomProductFlow() {
   const searchParams = useSearchParams();
   const isDev = process.env.NODE_ENV !== "production";
-  const isMocked = isDev && searchParams.has("mock");
+  const isMocked = isDevMockMode(searchParams);
   const mockFailPublish =
     isDev && searchParams.get("mockFail") === "publish";
   const initialSearchName = searchParams.get("name")?.trim() ?? "";

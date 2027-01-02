@@ -1,11 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   AUTH_ERROR_HEADER,
+  getClientIp,
   logServerEvent,
   newRequestId,
   REFRESH_COOKIE,
   refreshBackendTokens,
   REQUEST_ID_HEADER,
+  requireSameOrigin,
   sessionEndedResponse,
   setAuthCookies,
 } from "@/lib/api/server";
@@ -21,13 +23,20 @@ const ROUTE = "auth/refresh";
  */
 export async function POST(request: NextRequest) {
   const requestId = newRequestId();
+  const originError = requireSameOrigin(request, requestId, ROUTE);
+  if (originError) return originError;
+
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
 
   if (!refreshToken) {
     return sessionEndedResponse(request, requestId, "SESSION_EXPIRED", true);
   }
 
-  const result = await refreshBackendTokens(refreshToken, requestId);
+  const result = await refreshBackendTokens(
+    refreshToken,
+    requestId,
+    getClientIp(request),
+  );
 
   if (result.ok) {
     const res = NextResponse.json(

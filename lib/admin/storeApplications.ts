@@ -14,6 +14,7 @@ import {
 import { apiGetAllPages, apiGetList } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatLocalPhoneDisplay } from "@/lib/format/phone";
+import { isDevMockValue } from "@/lib/mock/guard";
 
 export type AdminStoreStatus = StoreDto["status"];
 export type VerificationMethod =
@@ -48,7 +49,7 @@ export const STORE_STATUS_LABELS: Record<AdminStoreStatus, string> = {
 };
 
 export function isDevMockEnabled(rawMockParam: string | null): boolean {
-  return process.env.NODE_ENV !== "production" && rawMockParam === "1";
+  return isDevMockValue(rawMockParam, "1");
 }
 
 export function isStoreWaitingOneDay(submittedAt: string): boolean {

@@ -11,8 +11,10 @@ import { logout } from "@/lib/api/logout";
 
 export function StoreTopBar({
   hasUnsavedData = false,
+  isMocked = false,
 }: {
   hasUnsavedData?: boolean;
+  isMocked?: boolean;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -24,7 +26,7 @@ export function StoreTopBar({
     setLoggingOut(true);
     let backendConfirmed = false;
     try {
-      ({ backendConfirmed } = await logout());
+      ({ backendConfirmed } = await logout({ isMocked }));
     } finally {
       try {
         localStorage.removeItem(STORE_DRAFT_STORAGE_KEY);

@@ -88,6 +88,135 @@ export function newRequestId(): string {
 }
 
 // ---------------------------------------------------------------------------
+// Request origin and client IP helpers
+// ---------------------------------------------------------------------------
+
+/** Extracts the client IP from incoming proxy headers (Vercel sets x-forwarded-for). */
+export function getClientIp(request: NextRequest): string | null {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first && !/[\r\n]/.test(first)) {
+      return first;
+    }
+  }
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp && !/[\r\n]/.test(realIp)) {
+    return realIp;
+  }
+  return null;
+}
+
+export function withClientIp(
+  headers: Headers,
+  clientIp?: string | null,
+): Headers {
+  if (clientIp) {
+    headers.set("X-Forwarded-For", clientIp);
+  }
+  return headers;
+}
+
+/**
+ * Requires an Origin header on state-changing auth POST requests and verifies
+ * its host matches the request host (x-forwarded-host on Vercel, host locally).
+ */
+export function requireSameOrigin(
+  request: NextRequest,
+  requestId: string,
+  route: string,
+): NextResponse | null {
+  const origin = request.headers.get("origin");
+  if (!origin) {
+    logServerEvent({
+      route,
+      reason: "missing_origin",
+      requestId,
+      status: 403,
+      errorCode: "FORBIDDEN_ORIGIN",
+    });
+    return errorJson(403, {
+      error_code: "FORBIDDEN_ORIGIN",
+      message: "طلب غير مسموح به.",
+      request_id: requestId,
+    });
+  }
+
+  let originHost: string;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      throw new Error("invalid protocol");
+    }
+    originHost = parsed.host.toLowerCase();
+  } catch {
+    logServerEvent({
+      route,
+      reason: "invalid_origin",
+      requestId,
+      status: 403,
+      errorCode: "FORBIDDEN_ORIGIN",
+    });
+    return errorJson(403, {
+      error_code: "FORBIDDEN_ORIGIN",
+      message: "طلب غير مسموح به.",
+      request_id: requestId,
+    });
+  }
+
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  const host = request.headers.get("host")?.trim().toLowerCase();
+  const requestHost = forwardedHost || host;
+
+  if (!requestHost || originHost !== requestHost) {
+    logServerEvent({
+      route,
+      reason: "origin_mismatch",
+      requestId,
+      status: 403,
+      errorCode: "FORBIDDEN_ORIGIN",
+    });
+    return errorJson(403, {
+      error_code: "FORBIDDEN_ORIGIN",
+      message: "طلب غير مسموح به.",
+      request_id: requestId,
+    });
+  }
+
+  return null;
+}
+
+/** Public 400 helper for proxy path validation failures. */
+export function badRequestErrorResponse(
+  code: string,
+  message: string,
+  requestId: string,
+): NextResponse {
+  return errorJson(400, {
+    error_code: code,
+    message,
+    request_id: requestId,
+  });
+}
+
+/** Public 403 helper for blocked routes. */
+export function forbiddenErrorResponse(
+  code: string,
+  message: string,
+  requestId: string,
+): NextResponse {
+  return errorJson(403, {
+    error_code: code,
+    message,
+    request_id: requestId,
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Backend transport with classified failures
 // ---------------------------------------------------------------------------
 
@@ -541,11 +670,12 @@ const refreshInFlight = new Map<string, Promise<RefreshResult>>();
 export function refreshBackendTokens(
   refreshToken: string,
   requestId: string,
+  clientIp?: string | null,
 ): Promise<RefreshResult> {
   const existing = refreshInFlight.get(refreshToken);
   if (existing) return existing;
 
-  const pending = runRefresh(refreshToken, requestId).finally(() => {
+  const pending = runRefresh(refreshToken, requestId, clientIp).finally(() => {
     refreshInFlight.delete(refreshToken);
   });
   refreshInFlight.set(refreshToken, pending);
@@ -555,12 +685,13 @@ export function refreshBackendTokens(
 async function runRefresh(
   refreshToken: string,
   requestId: string,
+  clientIp?: string | null,
 ): Promise<RefreshResult> {
   const result = await callBackendJson(
     "/auth/refresh",
     {
       method: "POST",
-      headers: jsonHeaders(),
+      headers: withClientIp(jsonHeaders(), clientIp),
       body: JSON.stringify({
         refresh_token: refreshToken,
         device_label: "Mawjood Web",
@@ -614,11 +745,14 @@ export async function exchangeForSession(
   },
 ): Promise<NextResponse> {
   const requestId = newRequestId();
+  const originError = requireSameOrigin(request, requestId, options.route);
+  if (originError) return originError;
+
   const result = await callBackendJson(
     options.backendPath,
     {
       method: "POST",
-      headers: jsonHeaders(),
+      headers: withClientIp(jsonHeaders(), getClientIp(request)),
       body: JSON.stringify(options.payload),
     },
     requestId,

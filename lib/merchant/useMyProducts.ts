@@ -26,6 +26,7 @@ import {
   parseProductsMockMode,
   type MockProductsStoreState,
 } from "@/lib/merchant/productsMock";
+import { isDevMockMode } from "@/lib/mock/guard";
 
 type MerchantDashboardDto =
   components["schemas"]["MerchantDashboardResponseDto"];
@@ -101,7 +102,10 @@ export function useMyProducts() {
   const router = useRouter();
   const pathname = usePathname();
 
-  const mockMode = parseProductsMockMode(searchParams.get("mock"));
+  const hasAnyDevMock = isDevMockMode(searchParams);
+  const mockMode =
+    parseProductsMockMode(searchParams.get("mock")) ??
+    (hasAnyDevMock ? "1" : null);
   const mockFail = parseMockFailMode(searchParams.get("mockFail"));
   const isMocked = Boolean(mockMode);
 

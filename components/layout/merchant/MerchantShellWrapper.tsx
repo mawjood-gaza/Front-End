@@ -12,6 +12,7 @@ import { ServerWakeBanner } from "@/components/layout/ServerWakeBanner";
 import { MerchantHeader } from "@/components/layout/merchant/Header";
 import { MerchantMobileNav } from "@/components/layout/merchant/MobileNav";
 import { MerchantSidebar } from "@/components/layout/merchant/Sidebar";
+import { LoadErrorState } from "@/components/ui/LoadErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Toaster } from "@/components/ui/Toast";
 import {
@@ -115,14 +116,32 @@ export function MerchantShellWrapper({ children }: { children: ReactNode }) {
     pathname === "/merchant/notifications" ||
     pathname.startsWith("/merchant/notifications/");
 
-  const { state, isLoading, isMocked } = useStoreAccess();
+  const {
+    state,
+    isLoading,
+    isError,
+    error,
+    isConfirmedNoStore,
+    retry,
+    isMocked,
+  } = useStoreAccess();
 
   useEffect(() => {
-    if (isApplicationFlow || isAccountRoute || isLoading || isMocked) return;
-    if (state === "no_store") {
+    if (isApplicationFlow || isAccountRoute || isLoading || isError || isMocked) {
+      return;
+    }
+    if (isConfirmedNoStore) {
       router.replace("/merchant/store-application");
     }
-  }, [isApplicationFlow, isAccountRoute, isLoading, isMocked, router, state]);
+  }, [
+    isApplicationFlow,
+    isAccountRoute,
+    isLoading,
+    isError,
+    isConfirmedNoStore,
+    isMocked,
+    router,
+  ]);
 
   if (isApplicationFlow) {
     return (
@@ -150,7 +169,16 @@ export function MerchantShellWrapper({ children }: { children: ReactNode }) {
         <MerchantHeader isLocked={isLockedState} />
         {!isMocked && <ServerWakeBanner />}
         <main className="min-w-0 flex-1 p-4 pb-24 md:p-6">
-          {!isAccountRoute && (isLoading || (!isMocked && state === "no_store")) ? (
+          {!isAccountRoute && !isMocked && isError ? (
+            <div className="rounded-md border border-border-subtle bg-surface-default py-12">
+              <LoadErrorState
+                title="ما قدرنا نحمّل بيانات المتجر"
+                error={error}
+                onRetry={retry}
+              />
+            </div>
+          ) : !isAccountRoute &&
+            (isLoading || (!isMocked && isConfirmedNoStore)) ? (
             <div className="flex flex-col gap-4">
               <Skeleton className="h-16 w-full rounded-md" />
               <Skeleton className="h-64 w-full rounded-md" />

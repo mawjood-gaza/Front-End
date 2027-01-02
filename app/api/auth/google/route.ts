@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server";
 import type { components } from "@/lib/api/schema";
 import {
   exchangeForSession,
+  newRequestId,
+  requireSameOrigin,
   validationErrorResponse,
 } from "@/lib/api/server";
 
@@ -13,6 +15,9 @@ type GoogleBody = {
 };
 
 export async function POST(request: NextRequest) {
+  const originError = requireSameOrigin(request, newRequestId(), "auth/google");
+  if (originError) return originError;
+
   let body: GoogleBody;
   try {
     body = (await request.json()) as GoogleBody;

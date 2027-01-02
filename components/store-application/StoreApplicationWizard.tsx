@@ -201,6 +201,52 @@ function buildDraftFromStore(
   };
 }
 
+const MOCK_AREAS: AreaDto[] = [
+  {
+    id: "df879947-3501-4011-a225-a74e1a4625db",
+    name_ar: "الرمال",
+    enabled: true,
+    latitude: 31.5017,
+    longitude: 34.4668,
+  } as AreaDto,
+  {
+    id: "mock-area-tal",
+    name_ar: "تل الهوا",
+    enabled: true,
+    latitude: 31.4955,
+    longitude: 34.4471,
+  } as AreaDto,
+];
+
+const MOCK_CATEGORIES: CategoryDto[] = [
+  {
+    id: "mock-cat-electronics",
+    parent_id: null,
+    slug: "electronics",
+    name_ar: "إلكترونيات",
+    name_en: "Electronics",
+    attributes_schema: [],
+    supports_expiry: false,
+    is_active: true,
+    created_at: "",
+    updated_at: "",
+    children: [
+      {
+        id: "mock-cat-chargers",
+        parent_id: "mock-cat-electronics" as unknown as Record<string, never>,
+        slug: "chargers-cables",
+        name_ar: "شواحن وكوابل",
+        name_en: "Chargers & Cables",
+        attributes_schema: [],
+        supports_expiry: false,
+        is_active: true,
+        created_at: "",
+        updated_at: "",
+      },
+    ],
+  },
+];
+
 const emptySubscribe = () => () => {};
 
 export function StoreApplicationWizard({
@@ -212,13 +258,15 @@ export function StoreApplicationWizard({
   const router = useRouter();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const { data: me, isLoading: meLoading } = useMe();
   const {
     state: accessState,
     store: existingStore,
     isLoading: accessLoading,
+    isError: accessError,
+    isConfirmedNoStore,
     isMocked,
   } = useStoreAccess();
+  const { data: me, isLoading: meLoading } = useMe(!isMocked);
 
   const hydrated = useSyncExternalStore(
     emptySubscribe,
@@ -295,27 +343,37 @@ export function StoreApplicationWizard({
 
   // Route guard based on store access state
   useEffect(() => {
-    if (accessLoading || isMocked) return;
+    if (accessLoading || accessError || isMocked) return;
     if (accessState === "approved") {
       router.replace("/merchant");
       return;
     }
-    if (!isFixMode && accessState !== "no_store") {
+    if (!isFixMode && !isConfirmedNoStore && existingStore) {
       router.replace("/merchant/store-application/status");
       return;
     }
     if (isFixMode) {
-      if (accessState === "no_store") {
+      if (isConfirmedNoStore) {
         router.replace("/merchant/store-application");
-      } else if (accessState !== "needs_changes") {
+      } else if (existingStore && accessState !== "needs_changes") {
         router.replace("/merchant/store-application/status");
       }
     }
-  }, [accessLoading, accessState, isFixMode, isMocked, router]);
+  }, [
+    accessError,
+    accessLoading,
+    accessState,
+    existingStore,
+    isConfirmedNoStore,
+    isFixMode,
+    isMocked,
+    router,
+  ]);
 
-  // Public categories & areas queries
+  // Public categories & areas queries (disabled in mock mode)
   const categoriesQuery = useQuery<CategoryDto[]>({
     queryKey: ["public", "categories", "tree"],
+    enabled: !isMocked,
     staleTime: 10 * 60 * 1000,
     queryFn: () =>
       apiGet<CategoryDto[]>("/categories", { query: { tree: true } }),
@@ -323,19 +381,39 @@ export function StoreApplicationWizard({
 
   const areasQuery = useQuery<AreaDto[]>({
     queryKey: ["public", "areas"],
+    enabled: !isMocked,
     staleTime: 10 * 60 * 1000,
     queryFn: () => apiGet<AreaDto[]>("/areas"),
   });
 
+  const effectiveCategories = useMemo(
+    () => (isMocked ? MOCK_CATEGORIES : categoriesQuery.data ?? []),
+    [categoriesQuery.data, isMocked],
+  );
+  const effectiveAreas = useMemo(
+    () => (isMocked ? MOCK_AREAS : areasQuery.data ?? []),
+    [areasQuery.data, isMocked],
+  );
+
   // Prefill edit mode once store & categories are ready
   useEffect(() => {
-    if (!isFixMode || fixPrefilled || !existingStore || !categoriesQuery.data) {
+    if (!isFixMode || fixPrefilled || !existingStore) {
+      return;
+    }
+    if (!isMocked && !categoriesQuery.data) {
       return;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time async prefill from fetched store record
-    setDraft(buildDraftFromStore(existingStore, categoriesQuery.data));
+    setDraft(buildDraftFromStore(existingStore, effectiveCategories));
     setFixPrefilled(true);
-  }, [isFixMode, fixPrefilled, existingStore, categoriesQuery.data]);
+  }, [
+    isFixMode,
+    fixPrefilled,
+    existingStore,
+    isMocked,
+    categoriesQuery.data,
+    effectiveCategories,
+  ]);
 
   // Persist draft to localStorage while active in create wizard
   useEffect(() => {
@@ -348,9 +426,10 @@ export function StoreApplicationWizard({
   }, [draft, hydrated, isFixMode, outcome]);
 
   const mainCategories = useMemo(() => {
-    const items = categoriesQuery.data ?? [];
-    return items.filter((cat) => cat.is_active !== false && !cat.parent_id);
-  }, [categoriesQuery.data]);
+    return effectiveCategories.filter(
+      (cat) => cat.is_active !== false && !cat.parent_id,
+    );
+  }, [effectiveCategories]);
 
   const selectedMainCategory = useMemo(
     () => mainCategories.find((cat) => cat.id === draft.mainCategoryId),
@@ -368,8 +447,8 @@ export function StoreApplicationWizard({
   );
 
   const areas = useMemo(
-    () => (areasQuery.data ?? []).filter((area) => area.enabled !== false),
-    [areasQuery.data],
+    () => effectiveAreas.filter((area) => area.enabled !== false),
+    [effectiveAreas],
   );
 
   const selectedArea = useMemo(
@@ -502,6 +581,16 @@ export function StoreApplicationWizard({
     setUploadingFileName(file.name);
 
     try {
+      if (isMocked) {
+        setUploadProgress(100);
+        setDraft((prev) => ({
+          ...prev,
+          imageUrl: "/images/store-avatar.png",
+          imageName: file.name,
+        }));
+        return;
+      }
+
       const signed = await apiPost<SignedUploadDto>(
         "/media/sign-upload",
         { purpose: "STORE_LOGO" } satisfies components["schemas"]["SignUploadDto"],
@@ -645,6 +734,16 @@ export function StoreApplicationWizard({
     }
 
     try {
+      if (isMocked) {
+        await new Promise((resolve) => window.setTimeout(resolve, 350));
+        if (isFixMode) {
+          router.replace("/merchant/store-application/status?mockState=pending");
+          return;
+        }
+        setOutcome("submitted");
+        return;
+      }
+
       if (isFixMode) {
         const updatePayload: components["schemas"]["UpdateStoreApplicationDto"] = {
           ...payload,
@@ -828,11 +927,11 @@ export function StoreApplicationWizard({
     !hydrated ||
     (!isMocked && meLoading) ||
     accessLoading ||
-    (isFixMode && !fixPrefilled && categoriesQuery.isLoading)
+    (isFixMode && !fixPrefilled && !isMocked && categoriesQuery.isLoading)
   ) {
     return (
       <div className="flex min-h-screen w-full flex-col bg-background-primary text-text-primary">
-        <StoreTopBar />
+        <StoreTopBar isMocked={isMocked} />
         <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col gap-5 px-4 py-6 md:py-8">
           <div className="grid grid-cols-4 gap-2">
             <Skeleton className="h-7 w-full rounded-sm" />
@@ -859,7 +958,7 @@ export function StoreApplicationWizard({
     const isDup = outcome === "duplicate";
     return (
       <div className="flex min-h-screen w-full flex-col bg-background-primary text-text-primary">
-        <StoreTopBar />
+        <StoreTopBar isMocked={isMocked} />
         <main className="mx-auto flex w-full max-w-[640px] flex-1 flex-col px-4 py-6 md:py-8">
           <div className="flex w-full flex-col rounded-md border border-border-subtle bg-surface-default p-6">
             <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
@@ -904,7 +1003,7 @@ export function StoreApplicationWizard({
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background-primary text-text-primary">
-      <StoreTopBar hasUnsavedData={unsaved} />
+      <StoreTopBar hasUnsavedData={unsaved} isMocked={isMocked} />
 
       <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col gap-5 px-4 pt-6 pb-24 md:py-8">
         {isFixMode && (

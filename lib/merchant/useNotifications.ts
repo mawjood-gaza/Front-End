@@ -31,6 +31,7 @@ import {
   type ClarificationMockMode,
   type NotificationsMockMode,
 } from "@/lib/merchant/notificationsMock";
+import { isDevMockMode } from "@/lib/mock/guard";
 
 export const NOTIFICATIONS_PAGE_SIZE = 20;
 const UNREAD_POLL_MS = 60_000;
@@ -87,14 +88,17 @@ export function useNotificationsList({
  * only the header passes poll, so there is a single timer.
  */
 export function useUnreadNotificationsCount({ poll = false } = {}): number | undefined {
-  const mock = parseNotificationsMock(useSearchParams());
+  const searchParams = useSearchParams();
+  const isMocked = isDevMockMode(searchParams);
+  const mock = parseNotificationsMock(searchParams);
   const { data } = useQuery<number>({
     queryKey: unreadKey(mock),
+    enabled: !isMocked || Boolean(mock),
     staleTime: STALE_MS,
-    refetchInterval: poll && !mock ? UNREAD_POLL_MS : false,
-    refetchOnWindowFocus: poll ? "always" : false,
+    refetchInterval: poll && !isMocked ? UNREAD_POLL_MS : false,
+    refetchOnWindowFocus: poll && !isMocked ? "always" : false,
     queryFn: async () => {
-      if (mock) return countMockUnread(mock);
+      if (isMocked) return mock ? countMockUnread(mock) : 0;
       const res = await apiGet<components["schemas"]["UnreadCountResponseDto"]>(
         "/notifications/unread-count",
       );

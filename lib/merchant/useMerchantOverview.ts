@@ -25,6 +25,7 @@ import {
   type DashboardUpdateKind,
   type MockOverviewState,
 } from "@/lib/merchant/overviewMock";
+import { isDevMockMode } from "@/lib/mock/guard";
 
 export { getRecentOfferEventLabel };
 
@@ -97,9 +98,7 @@ export function useMerchantShellCounts(enabled: boolean): DashboardCounts | null
   const searchParams = useSearchParams();
   const rawMock = searchParams.get("mock");
   const mockMode = parseOverviewMockMode(rawMock);
-  const hasAnyDevMock =
-    process.env.NODE_ENV !== "production" &&
-    (Boolean(rawMock) || searchParams.has("mockState"));
+  const hasAnyDevMock = isDevMockMode(searchParams);
 
   const dashboardQuery = useQuery<MerchantDashboardDto>({
     queryKey: ["merchant", "dashboard"],
@@ -160,7 +159,10 @@ export function useMerchantShellCounts(enabled: boolean): DashboardCounts | null
 export function useMerchantOverview() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const mockMode = parseOverviewMockMode(searchParams.get("mock"));
+  const hasAnyDevMock = isDevMockMode(searchParams);
+  const mockMode =
+    parseOverviewMockMode(searchParams.get("mock")) ??
+    (hasAnyDevMock ? "1" : null);
   const mockFail = parseMockFailMode(searchParams.get("mockFail"));
 
   const [mockOverrides, setMockOverrides] = useState<
