@@ -35,9 +35,6 @@ const URL_SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
 /**
  * Auth paths that issue/rotate tokens or create/end a session must go only
  * through app/api/auth/* so raw tokens never reach browser code.
- * Note: auth/set-password and me/email/* are intentionally left unblocked for
- * now (per task scope; auth/set-password should be moved to app/api/auth/* in
- * the account page task).
  */
 const BLOCKED_AUTH_PATHS = new Set([
   "auth/login",
@@ -48,6 +45,7 @@ const BLOCKED_AUTH_PATHS = new Set([
   "auth/logout",
   "auth/email-otp/verify",
   "auth/verify-otp",
+  "auth/set-password",
 ]);
 
 function withProxySecurityHeaders(res: NextResponse): NextResponse {

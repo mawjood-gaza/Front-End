@@ -1169,6 +1169,40 @@ export function MoreHorizontalIcon(props: IconProps) {
   );
 }
 
+export function GlobeIcon(props: IconProps) {
+  return (
+    <svg
+      width={20}
+      height={20}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <circle
+        cx={10}
+        cy={10}
+        r={7.5}
+        stroke="currentColor"
+        strokeWidth={1.65}
+      />
+      <path
+        d="M2.5 10H17.5"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+      />
+      <path
+        d="M10 2.5C12 4.6 13.1 7.2 13.1 10C13.1 12.8 12 15.4 10 17.5C8 15.4 6.9 12.8 6.9 10C6.9 7.2 8 4.6 10 2.5Z"
+        stroke="currentColor"
+        strokeWidth={1.65}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 const iconRegistry: Record<IconName, (props: IconProps) => React.ReactNode> = {
   overview: (props) => <OverviewIcon {...props} />,
   box: (props) => <BoxIcon {...props} />,
