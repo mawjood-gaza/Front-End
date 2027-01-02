@@ -31,6 +31,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { SpecLine } from "@/components/ui/SpecLine";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TextField } from "@/components/ui/TextField";
+import { useToast } from "@/components/ui/Toast";
 import type { CatalogProductItem } from "@/lib/merchant/addProductMock";
 import {
   createClientIdempotencyKey,
@@ -138,6 +139,7 @@ export function CustomProductFlow() {
   );
 
   const imageUpload = useProductImageUpload(isMocked);
+  const toast = useToast();
   const createOfferMutation = useCreateMerchantOffer({
     isMocked,
     mockFailPublish,
@@ -277,6 +279,7 @@ export function CustomProductFlow() {
         if (targetStep !== 3) {
           setFieldErrors(mappedErrors);
           setStep(targetStep);
+          if (parsed.hasUnmatchedErrors) toast.error(parsed.genericBody);
           return;
         }
       }

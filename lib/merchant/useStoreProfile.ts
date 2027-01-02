@@ -11,6 +11,7 @@ import {
   type DayKey,
 } from "@/components/store-application/types";
 import { ApiError, apiDelete, apiGet, apiPatch } from "@/lib/api/client";
+import { endDateToReturnDate } from "@/lib/merchant/closureDates";
 import type { components } from "@/lib/api/schema";
 import {
   MOCK_GAZA_AREAS,
@@ -85,7 +86,7 @@ export function pickActiveOrUpcomingClosure(
     normalized.push({
       id: c.id,
       startDate: start,
-      endDate: end !== start ? end : undefined,
+      returnDate: endDateToReturnDate(end),
       reason:
         typeof c.reason === "string" && c.reason.trim()
           ? c.reason.trim()

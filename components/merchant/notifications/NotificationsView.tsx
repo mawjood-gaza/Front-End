@@ -225,11 +225,7 @@ export function NotificationsView() {
                 <NotificationRow
                   key={item.id}
                   item={item}
-                  href={
-                    item.target_available
-                      ? resolveNotificationTarget(item, isMocked)
-                      : null
-                  }
+                  href={resolveNotificationTarget(item, isMocked)}
                   onOpen={() => openNotification(item)}
                 />
               ))}

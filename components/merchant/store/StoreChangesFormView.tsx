@@ -21,7 +21,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { TextField } from "@/components/ui/TextField";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api/client";
-import { getApiErrorMessage, getFieldErrors } from "@/lib/api/errors";
+import { getApiErrorMessage, matchFieldErrors } from "@/lib/api/errors";
 import {
   formatLocalPhoneDisplay,
   normalizePalestinianMobile,
@@ -325,10 +325,17 @@ function StoreChangesFormContent({
       router.push(statusHref);
     } catch (err) {
       if (err instanceof ApiError && err.code === "VALIDATION_ERROR") {
-        const backendErrs = getFieldErrors(err);
-        if (Object.keys(backendErrs).length > 0) {
-          setFieldErrors(backendErrs);
+        const { fields, hasUnmatched } = matchFieldErrors(err, [
+          "name",
+          "whatsapp",
+          "phone",
+          "area_id",
+        ]);
+        if (Object.keys(fields).length > 0) {
+          setFieldErrors(fields);
           setStep("form");
+          // The general alert is on the review step, which just closed.
+          if (hasUnmatched) toast.error(getApiErrorMessage("VALIDATION_ERROR"));
           return;
         }
       }

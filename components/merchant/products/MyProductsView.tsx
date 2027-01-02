@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/Table";
 import { TabStrip, type TabStripItem } from "@/components/ui/TabStrip";
 import { useToast } from "@/components/ui/Toast";
+import { getSaveErrorMessage } from "@/lib/api/errors";
 import {
   formatArabicAgo,
   formatBulkConfirmedToast,
@@ -174,7 +175,9 @@ export function MyProductsView() {
       }, 2500);
       toast.success("تم حفظ السعر. وقت تأكيد التوفر ما تغيّر.");
     } catch (err) {
-      toast.error("ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة.");
+      toast.error(
+        getSaveErrorMessage(err, "ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة."),
+      );
       throw err;
     }
   }
@@ -198,7 +201,9 @@ export function MyProductsView() {
       }
     } catch (err) {
       setAvailFailIds((prev) => ({ ...prev, [offerId]: true }));
-      toast.error("ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة.");
+      toast.error(
+        getSaveErrorMessage(err, "ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة."),
+      );
       throw err;
     }
   }

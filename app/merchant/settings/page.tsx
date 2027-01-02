@@ -1,5 +1,6 @@
-import { PlaceholderPage } from "@/components/layout/PlaceholderPage";
+import { redirect } from "next/navigation";
 
+/** Moved. Kept so old links still open the account page. */
 export default function MerchantSettingsPage() {
-  return <PlaceholderPage title="إعدادات الحساب" />;
+  redirect("/merchant/account");
 }

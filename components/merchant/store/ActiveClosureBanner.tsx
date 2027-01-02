@@ -14,9 +14,7 @@ export function ActiveClosureBanner({
     return null;
   }
 
-  const returnDateText = formatArabicDayMonth(
-    closure.endDate ?? closure.startDate,
-  );
+  const returnDateText = formatArabicDayMonth(closure.returnDate);
 
   return (
     <div

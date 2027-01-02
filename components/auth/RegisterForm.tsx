@@ -11,7 +11,7 @@ import { PasswordField } from "@/components/ui/PasswordField";
 import { Spinner } from "@/components/ui/Spinner";
 import { TextField } from "@/components/ui/TextField";
 import type { UserProfile } from "@/lib/api/constants";
-import { getApiErrorMessage, getFieldErrors } from "@/lib/api/errors";
+import { getApiErrorMessage, matchFieldErrors } from "@/lib/api/errors";
 import { beginWakeTrack } from "@/lib/api/wakeStore";
 import { CLIENT_TIMEOUT_MS } from "@/lib/api/client";
 import { useMe } from "@/lib/hooks/useMe";
@@ -166,7 +166,11 @@ export function RegisterForm() {
         }
 
         if (res.status === 400 || code === "VALIDATION_ERROR") {
-          const fieldErrors = getFieldErrors(json);
+          const { fields: fieldErrors, hasUnmatched } = matchFieldErrors(json, [
+            "full_name",
+            "email",
+            "password",
+          ]);
           const nextName =
             fieldErrors.full_name !== undefined
               ? containsArabic(fieldErrors.full_name)
@@ -190,6 +194,9 @@ export function RegisterForm() {
             setNameError(nextName);
             setEmailError(nextEmail);
             setPasswordError(nextPass);
+            if (hasUnmatched) {
+              setAlert({ title: getApiErrorMessage("VALIDATION_ERROR") });
+            }
 
             if (nextPass) {
               setPassword("");

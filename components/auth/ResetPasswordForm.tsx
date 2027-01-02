@@ -7,7 +7,7 @@ import { AuthAlert } from "@/components/auth/AuthAlert";
 import { Button } from "@/components/ui/Button";
 import { PasswordField } from "@/components/ui/PasswordField";
 import { ApiError, apiPost } from "@/lib/api/client";
-import { getFieldErrors } from "@/lib/api/errors";
+import { getApiErrorMessage, matchFieldErrors } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 
 function containsArabic(text?: string): boolean {
@@ -123,7 +123,10 @@ export function ResetPasswordForm() {
           return;
         }
         if (err.code === "VALIDATION_ERROR" || err.status === 400) {
-          const fieldErrors = getFieldErrors(err);
+          const { fields: fieldErrors, hasUnmatched } = matchFieldErrors(err, [
+            "new_password",
+            "password",
+          ]);
           const newPassMsg =
             fieldErrors.new_password ?? fieldErrors.password;
           if (newPassMsg !== undefined) {
@@ -132,6 +135,9 @@ export function ResetPasswordForm() {
                 ? newPassMsg
                 : "كلمة السر ما بتطابق الشروط",
             );
+            if (hasUnmatched) {
+              setAlertMessage(getApiErrorMessage("VALIDATION_ERROR"));
+            }
             setPassword("");
             setConfirmPassword("");
             window.setTimeout(() => passwordRef.current?.focus(), 0);

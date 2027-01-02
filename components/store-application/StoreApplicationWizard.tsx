@@ -54,7 +54,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { TextField } from "@/components/ui/TextField";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError, apiGet, apiPatch, apiPost } from "@/lib/api/client";
-import { getApiErrorMessage, getFieldErrors } from "@/lib/api/errors";
+import { getApiErrorMessage, matchFieldErrors } from "@/lib/api/errors";
 import { formatLocalPhoneDisplay } from "@/lib/format/phone";
 import type { components } from "@/lib/api/schema";
 import { useMe } from "@/lib/hooks/useMe";
@@ -243,7 +243,7 @@ export function StoreApplicationWizard({
   } | null>(null);
 
   // Step 2 errors & map fly state
-  const [addressError, setAddressError] = useState("");
+  const [descriptionError, setDescriptionError] = useState("");
   const [step2Alert, setStep2Alert] = useState<{
     title: string;
     body?: string;
@@ -276,7 +276,6 @@ export function StoreApplicationWizard({
   } | null>(null);
 
   const nameRef = useRef<HTMLInputElement>(null);
-  const addressRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
   const whatsappRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -462,13 +461,6 @@ export function StoreApplicationWizard({
   }
 
   function handleStep2Next() {
-    if (!isFixMode && !draft.address.trim()) {
-      setAddressError("اكتب عنوان يوصل الناس");
-      setStep2Alert(null);
-      addressRef.current?.focus();
-      return;
-    }
-
     if (!draft.areaId || !draft.hasPin) {
       setStep2Alert({
         title: "حدّد موقع المتجر",
@@ -477,7 +469,6 @@ export function StoreApplicationWizard({
       return;
     }
 
-    setAddressError("");
     setStep2Alert(null);
     goToStep(3);
   }
@@ -706,92 +697,98 @@ export function StoreApplicationWizard({
           err.code === "VALIDATION_ERROR" ||
           err.code === "INVALID_WORKING_HOURS"
         ) {
-          const fieldErrors = getFieldErrors(err);
+          const { fields, hasUnmatched } = matchFieldErrors(err, [
+            "name",
+            "primary_category_id",
+            "area_id",
+            "latitude",
+            "longitude",
+            "phone",
+            "whatsapp",
+            "working_hours",
+            "description",
+            "image_url",
+          ]);
+          const arabicOr = (message: string, fallback: string) =>
+            containsArabic(message) ? message : fallback;
+          const locationMessage =
+            fields.area_id ?? fields.latitude ?? fields.longitude;
+          const hoursMessage =
+            fields.working_hours ??
+            (err.code === "INVALID_WORKING_HOURS" ? "" : undefined);
 
-          if (fieldErrors.name !== undefined) {
-            setNameError(
-              containsArabic(fieldErrors.name)
-                ? fieldErrors.name
-                : "اكتب اسم المتجر",
-            );
-            goToStep(1);
-            window.setTimeout(() => nameRef.current?.focus(), 0);
-            return;
+          // Every refused field gets its message; the earliest step opens.
+          if (fields.name !== undefined) {
+            setNameError(arabicOr(fields.name, "اكتب اسم المتجر"));
           }
-
-          if (fieldErrors.primary_category_id !== undefined) {
+          if (fields.primary_category_id !== undefined) {
             setStep1Alert({
               title: "اختار فئة رئيسية وفئة فرعية",
-              body: containsArabic(fieldErrors.primary_category_id)
-                ? fieldErrors.primary_category_id
-                : "الطلبات بتوصلك حسب الفئة، عشان هيك الحقلين مطلوبين.",
+              body: arabicOr(
+                fields.primary_category_id,
+                "الطلبات بتوصلك حسب الفئة، عشان هيك الحقلين مطلوبين.",
+              ),
             });
-            goToStep(1);
-            return;
           }
-
-          if (
-            fieldErrors.area_id !== undefined ||
-            fieldErrors.latitude !== undefined ||
-            fieldErrors.longitude !== undefined
-          ) {
-            const rawLocMsg =
-              fieldErrors.area_id ??
-              fieldErrors.latitude ??
-              fieldErrors.longitude;
+          if (locationMessage !== undefined) {
             setStep2Alert({
               title: "حدّد موقع المتجر",
-              body: containsArabic(rawLocMsg)
-                ? rawLocMsg
-                : "اختار المنطقة وحط الدبوس على الخريطة.",
+              body: arabicOr(
+                locationMessage,
+                "اختار المنطقة وحط الدبوس على الخريطة.",
+              ),
             });
-            goToStep(2);
-            return;
           }
-
-          if (fieldErrors.phone !== undefined) {
-            setPhoneError(
-              containsArabic(fieldErrors.phone)
-                ? fieldErrors.phone
-                : "اكتب رقم صحيح",
-            );
-            goToStep(3);
-            window.setTimeout(() => phoneRef.current?.focus(), 0);
-            return;
+          if (fields.phone !== undefined) {
+            setPhoneError(arabicOr(fields.phone, "اكتب رقم صحيح"));
           }
-
-          if (fieldErrors.whatsapp !== undefined) {
-            setWhatsappError(
-              containsArabic(fieldErrors.whatsapp)
-                ? fieldErrors.whatsapp
-                : "اكتب رقم واتساب صحيح",
-            );
-            goToStep(3);
-            window.setTimeout(() => whatsappRef.current?.focus(), 0);
-            return;
+          if (fields.whatsapp !== undefined) {
+            setWhatsappError(arabicOr(fields.whatsapp, "اكتب رقم واتساب صحيح"));
           }
-
-          if (
-            fieldErrors.working_hours !== undefined ||
-            err.code === "INVALID_WORKING_HOURS"
-          ) {
-            const rawHoursMsg = fieldErrors.working_hours;
+          if (hoursMessage !== undefined) {
             setHoursError(
-              rawHoursMsg && containsArabic(rawHoursMsg)
-                ? rawHoursMsg
-                : "تأكد من ساعات العمل بحيث يكون وقت الإغلاق بعد وقت الفتح.",
+              arabicOr(hoursMessage, getApiErrorMessage("INVALID_WORKING_HOURS")),
             );
-            goToStep(3);
-            return;
+          }
+          if (fields.description !== undefined) {
+            setDescriptionError(arabicOr(fields.description, "راجع وصف المتجر"));
+          }
+          if (fields.image_url !== undefined) {
+            setUploadError(
+              arabicOr(
+                fields.image_url,
+                "تعذر اعتماد الصورة. جرّب اختيار صورة ثانية.",
+              ),
+            );
           }
 
-          if (fieldErrors.image_url !== undefined) {
-            setUploadError(
-              containsArabic(fieldErrors.image_url)
-                ? fieldErrors.image_url
-                : "تعذر اعتماد الصورة. جرّب اختيار صورة ثانية.",
-            );
-            goToStep(3);
+          const errorStep =
+            fields.name !== undefined || fields.primary_category_id !== undefined
+              ? 1
+              : locationMessage !== undefined
+                ? 2
+                : fields.phone !== undefined ||
+                    fields.whatsapp !== undefined ||
+                    hoursMessage !== undefined ||
+                    fields.description !== undefined ||
+                    fields.image_url !== undefined
+                  ? 3
+                  : null;
+          if (errorStep !== null) {
+            goToStep(errorStep);
+            const target =
+              fields.name !== undefined
+                ? nameRef
+                : errorStep === 3 && fields.phone !== undefined
+                  ? phoneRef
+                  : errorStep === 3 && fields.whatsapp !== undefined
+                    ? whatsappRef
+                    : null;
+            window.setTimeout(() => target?.current?.focus(), 0);
+            // The general alert is on the review step, which just closed.
+            if (hasUnmatched && err.code === "VALIDATION_ERROR") {
+              toast.error(getApiErrorMessage("VALIDATION_ERROR"));
+            }
             return;
           }
 
@@ -1072,19 +1069,13 @@ export function StoreApplicationWizard({
                 />
 
                 <TextField
-                  ref={addressRef}
-                  label={
-                    isFixMode
-                      ? "العنوان وعلامة قريبة (اختياري)"
-                      : "العنوان وعلامة قريبة"
-                  }
+                  label="العنوان وعلامة قريبة (اختياري)"
                   placeholder="الشارع وأقرب معلم معروف"
                   value={draft.address}
-                  onChange={(e) => {
-                    setDraft((prev) => ({ ...prev, address: e.target.value }));
-                    if (addressError) setAddressError("");
-                  }}
-                  error={addressError}
+                  onChange={(e) =>
+                    setDraft((prev) => ({ ...prev, address: e.target.value }))
+                  }
+                  helperText="العنوان النصي رح ينحفظ قريباً"
                 />
               </div>
 
@@ -1217,12 +1208,14 @@ export function StoreApplicationWizard({
                   label="وصف قصير (اختياري)"
                   placeholder="شو بتبيع؟"
                   value={draft.description}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     setDraft((prev) => ({
                       ...prev,
                       description: e.target.value,
-                    }))
-                  }
+                    }));
+                    setDescriptionError("");
+                  }}
+                  error={descriptionError}
                   disabled={uploading}
                 />
               </div>

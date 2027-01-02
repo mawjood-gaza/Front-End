@@ -11,7 +11,9 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/Spinner";
 import { TextField } from "@/components/ui/TextField";
 import { useToast } from "@/components/ui/Toast";
+import { getSaveErrorMessage } from "@/lib/api/errors";
 import { useUnsavedChangesGuard } from "@/lib/hooks/useUnsavedChangesGuard";
+import { addDaysToIsoDate, returnDateToEndDate } from "@/lib/merchant/closureDates";
 import { formatArabicFullDate } from "@/lib/merchant/storeChangesHelpers";
 import {
   parseStoreMockFlags,
@@ -23,13 +25,6 @@ import {
   useStoreProfileData,
   useUpdateStoreRoutine,
 } from "@/lib/merchant/useStoreProfile";
-
-function addDaysToIsoDate(isoDate: string, days: number): string {
-  const date = new Date(`${isoDate}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return isoDate;
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
 
 function StoreClosureFormContent({
   profile,
@@ -47,18 +42,18 @@ function StoreClosureFormContent({
   const router = useRouter();
   const toast = useToast();
   const todayIso = useMemo(() => getGazaTodayIsoDate(), []);
-  const defaultEndIso = useMemo(() => addDaysToIsoDate(todayIso, 2), [todayIso]);
+  const defaultReturnIso = useMemo(() => addDaysToIsoDate(todayIso, 2), [todayIso]);
 
   const [startDate, setStartDate] = useState<string>(todayIso);
-  const [endDate, setEndDate] = useState<string>(defaultEndIso);
+  const [returnDate, setReturnDate] = useState<string>(defaultReturnIso);
   const [reason, setReason] = useState<string>("");
   const [dateError, setDateError] = useState<string>("");
   const [startError, setStartError] = useState<string>("");
-  const [publishFailed, setPublishFailed] = useState<boolean>(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
 
   const isDirty =
     startDate !== todayIso ||
-    endDate !== defaultEndIso ||
+    returnDate !== defaultReturnIso ||
     reason.trim().length > 0;
 
   const guard = useUnsavedChangesGuard({
@@ -78,14 +73,14 @@ function StoreClosureFormContent({
 
     setStartError("");
     setDateError("");
-    setPublishFailed(false);
+    setPublishError(null);
 
     if (!startDate || startDate < todayIso) {
       setStartError("تاريخ بداية الإغلاق ما بيقدر يكون بالماضي");
       return;
     }
 
-    if (!endDate || endDate <= startDate) {
+    if (!returnDate || returnDate <= startDate) {
       setDateError("تاريخ الرجوع لازم يكون بعد بداية الإغلاق");
       return;
     }
@@ -97,7 +92,7 @@ function StoreClosureFormContent({
       ...profile.rawClosures,
       {
         start_date: startDate,
-        end_date: endDate,
+        end_date: returnDateToEndDate(returnDate),
         reason: reason.trim() || undefined,
       },
     ];
@@ -109,8 +104,8 @@ function StoreClosureFormContent({
       guard.allowBypass();
       toast.success("انتشر الإغلاق");
       router.push(backHref);
-    } catch {
-      setPublishFailed(true);
+    } catch (err) {
+      setPublishError(getSaveErrorMessage(err, "بياناتك محفوظة. جرّب مرة ثانية."));
     }
   }
 
@@ -131,11 +126,11 @@ function StoreClosureFormContent({
         </button>
       </div>
 
-      {publishFailed && (
+      {publishError && (
         <AuthAlert
           variant="error"
           title="ما انتشر الإغلاق"
-          body="بياناتك محفوظة. جرّب مرة ثانية."
+          body={publishError}
         />
       )}
 
@@ -191,19 +186,19 @@ function StoreClosureFormContent({
 
           <div className="flex flex-col gap-2">
             <label
-              htmlFor="closure-end-date"
+              htmlFor="closure-return-date"
               className="text-start text-label text-text-primary"
             >
               تاريخ الرجوع
             </label>
             <input
-              id="closure-end-date"
+              id="closure-return-date"
               type="date"
-              min={startDate || todayIso}
-              value={endDate}
+              min={addDaysToIsoDate(startDate || todayIso, 1)}
+              value={returnDate}
               aria-invalid={Boolean(dateError) || undefined}
               onChange={(e) => {
-                setEndDate(e.target.value);
+                setReturnDate(e.target.value);
                 setDateError("");
               }}
               className={`h-[56px] w-full rounded-md bg-surface-field px-4 text-start text-input text-text-field focus:outline-none ${
@@ -217,7 +212,7 @@ function StoreClosureFormContent({
                 dateError ? "text-status-unavailable" : "text-text-secondary"
               }`}
             >
-              {dateError || (endDate ? formatArabicFullDate(endDate) : "")}
+              {dateError || (returnDate ? formatArabicFullDate(returnDate) : "")}
             </span>
           </div>
         </div>
@@ -241,7 +236,7 @@ function StoreClosureFormContent({
                 <Spinner size="sm" />
                 <span>جارٍ النشر</span>
               </>
-            ) : publishFailed ? (
+            ) : publishError ? (
               "إعادة المحاولة"
             ) : (
               "نشر الإغلاق"

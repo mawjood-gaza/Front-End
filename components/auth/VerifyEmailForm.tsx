@@ -8,6 +8,7 @@ import { AuthAlert } from "@/components/auth/AuthAlert";
 import { PENDING_VERIFY_EMAIL_KEY } from "@/components/auth/RegisterForm";
 import { CheckCircleIcon } from "@/components/icons/MawjoodIcons";
 import { Button } from "@/components/ui/Button";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { OtpInput } from "@/components/ui/OtpInput";
 import { PasswordField } from "@/components/ui/PasswordField";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -41,7 +42,12 @@ function readPendingEmail(): string {
 export function VerifyEmailForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { data: me, isLoading: meLoading } = useMe();
+  const {
+    data: me,
+    isLoading: meLoading,
+    isError: meFailed,
+    refetch: refetchMe,
+  } = useMe();
 
   const [view, setView] = useState<"verify" | "change-email" | "verified">(
     "verify",
@@ -89,6 +95,8 @@ export function VerifyEmailForm() {
   useEffect(() => {
     if (meLoading) return;
     if (!me) {
+      // Only a real "not signed in" answer leads to login, not a failed request.
+      if (meFailed) return;
       router.replace("/login?next=/verify-email");
       return;
     }
@@ -103,7 +111,7 @@ export function VerifyEmailForm() {
           : "/merchant/store-application/status",
       );
     }
-  }, [me, meLoading, router, shouldCheckStore, storeQuery.data]);
+  }, [me, meFailed, meLoading, router, shouldCheckStore, storeQuery.data]);
 
   useEffect(() => {
     if (view !== "verify" || countdown <= 0) return;
@@ -374,6 +382,17 @@ export function VerifyEmailForm() {
         <Skeleton className="h-14 w-full" />
         <Skeleton className="h-12 w-full" />
       </div>
+    );
+  }
+
+  if (!me && meFailed) {
+    return (
+      <ErrorState
+        title="ما قدرنا نفتح صفحة التأكيد"
+        description="حسابك موجود. افحص الإنترنت وجرّب مرة ثانية."
+        actionLabel="إعادة المحاولة"
+        onRetry={() => void refetchMe()}
+      />
     );
   }
 

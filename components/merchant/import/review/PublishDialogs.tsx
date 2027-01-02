@@ -15,7 +15,7 @@ type AvailabilityChoice = "allAvailable" | "perProduct";
  */
 export function PublishConfirmDialog({
   count,
-  reviewCount,
+  needsFixCount,
   hasChosenPerProduct,
   onPublish,
   onSetPerProduct,
@@ -23,7 +23,7 @@ export function PublishConfirmDialog({
 }: {
   count: number;
   /** Drafts that stay behind because they need a fix. */
-  reviewCount: number;
+  needsFixCount: number;
   hasChosenPerProduct: boolean;
   onPublish: (markAllAvailable: boolean) => void;
   onSetPerProduct: () => void;
@@ -58,8 +58,8 @@ export function PublishConfirmDialog({
       onClose={onClose}
       title={`نشر ${formatPublishCount(count)}؟`}
       description={`راجع التوفر قبل النشر.${
-        reviewCount > 0
-          ? ` ${formatPublishCount(reviewCount)} بالمسودات بحاجة لتصحيح، وبتضل محفوظة.`
+        needsFixCount > 0
+          ? ` ${formatPublishCount(needsFixCount)} بالمسودات بحاجة لتصحيح، وبتضل محفوظة.`
           : ""
       }`}
       maxWidthClassName="md:max-w-[480px]"

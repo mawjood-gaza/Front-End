@@ -21,6 +21,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api/client";
+import { getSaveErrorMessage } from "@/lib/api/errors";
 import {
   formatArabicAgo,
   formatArabicDateTime,
@@ -242,7 +243,9 @@ export function ProductDetailView({ offerId }: { offerId: string }) {
       setJustSavedPrice(true);
       toast.success("تم حفظ السعر. وقت تأكيد التوفر ما تغيّر.");
     } catch (err) {
-      toast.error("ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة.");
+      toast.error(
+        getSaveErrorMessage(err, "ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة."),
+      );
       throw err;
     }
   }
@@ -260,9 +263,11 @@ export function ProductDetailView({ offerId }: { offerId: string }) {
         setJustConfirmed(false);
         toast.success("صار المنتج غير متوفر. بتقدر ترجّعه بأي وقت.");
       }
-    } catch {
+    } catch (err) {
       setAvailFailed(true);
-      toast.error("ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة.");
+      toast.error(
+        getSaveErrorMessage(err, "ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة."),
+      );
     }
   }
 

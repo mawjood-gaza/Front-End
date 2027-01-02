@@ -95,7 +95,6 @@ function ProcessingCard({
 
 function ReadyCard({ item, isMocked }: { item: ImportView; isMocked: boolean }) {
   const { total, ready, needs_fix, low_confidence, published } = item.draft_counts;
-  const toReview = needs_fix + low_confidence;
 
   if (total === 0) {
     return (
@@ -117,7 +116,10 @@ function ReadyCard({ item, isMocked }: { item: ImportView; isMocked: boolean }) 
 
   const parts = [
     ready > 0 ? formatReadyProducts(ready) : "",
-    toReview > 0 ? formatNeedsFixProducts(toReview) : "",
+    needs_fix > 0 ? formatNeedsFixProducts(needs_fix) : "",
+    low_confidence > 0
+      ? `${formatImportedProducts(low_confidence)} بثقة منخفضة`
+      : "",
     published > 0
       ? `انتشر ${formatImportedProducts(published)}`
       : "لا منتج انتشر لسا",

@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { SpecLine } from "@/components/ui/SpecLine";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TextField } from "@/components/ui/TextField";
+import { useToast } from "@/components/ui/Toast";
 import { formatCatalogMatchCountText } from "@/lib/format/date";
 import type { CatalogProductItem } from "@/lib/merchant/addProductMock";
 import { asNonEmptyString } from "@/lib/merchant/offers";
@@ -252,6 +253,7 @@ export function CatalogProductFlow() {
         resolvedProduct?.id === requestedCatalogId
       ? "specs"
       : draft.subView;
+  const toast = useToast();
   const createOfferMutation = useCreateMerchantOffer({
     isMocked,
     mockFailPublish,
@@ -320,6 +322,7 @@ export function CatalogProductFlow() {
       if (parsed.fieldErrors.price_nis) {
         setExternalPriceError(parsed.fieldErrors.price_nis);
         setDraft((prev) => ({ ...prev, step: 2 }));
+        if (parsed.hasUnmatchedErrors) toast.error(parsed.genericBody);
         return;
       }
       setPublishFeedback({

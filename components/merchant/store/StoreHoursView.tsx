@@ -18,6 +18,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
+import { getSaveErrorMessage } from "@/lib/api/errors";
 import { useUnsavedChangesGuard } from "@/lib/hooks/useUnsavedChangesGuard";
 import {
   parseStoreMockFlags,
@@ -58,7 +59,7 @@ function StoreHoursForm({
     structuredClone(initialHours),
   );
   const [baselineKey] = useState(() => serializeHours(initialHours));
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const isDirty = serializeHours(hours) !== baselineKey;
 
@@ -85,7 +86,7 @@ function StoreHoursForm({
   });
 
   function toggleDay(dayKey: DayKey) {
-    setSaveFailed(false);
+    setSaveError(null);
     setHours((prev) => ({
       ...prev,
       [dayKey]: {
@@ -96,7 +97,7 @@ function StoreHoursForm({
   }
 
   function updateTime(dayKey: DayKey, field: "open" | "close", value: string) {
-    setSaveFailed(false);
+    setSaveError(null);
     setHours((prev) => ({
       ...prev,
       [dayKey]: {
@@ -107,7 +108,7 @@ function StoreHoursForm({
   }
 
   function handleCopySaturdayToAllOpenDays() {
-    setSaveFailed(false);
+    setSaveError(null);
     const sat = hours.sat;
     setHours((prev) => {
       const next = structuredClone(prev);
@@ -128,7 +129,7 @@ function StoreHoursForm({
       return;
     }
 
-    setSaveFailed(false);
+    setSaveError(null);
     try {
       // Send only working_hours here; never include exceptional_closures so existing closures are not overwritten.
       await updateMutation.mutateAsync({
@@ -137,8 +138,8 @@ function StoreHoursForm({
       guard.allowBypass();
       toast.success("انتشر التعديل على صفحة متجرك");
       router.push(backHref);
-    } catch {
-      setSaveFailed(true);
+    } catch (err) {
+      setSaveError(getSaveErrorMessage(err, "تعديلك موجود. جرّب مرة ثانية."));
     }
   }
 
@@ -159,11 +160,11 @@ function StoreHoursForm({
         </button>
       </div>
 
-      {saveFailed && (
+      {saveError && (
         <AuthAlert
           variant="error"
           title="ما انحفظ التعديل"
-          body="تعديلك موجود. جرّب مرة ثانية."
+          body={saveError}
         />
       )}
 
@@ -217,7 +218,7 @@ function StoreHoursForm({
                 <Spinner size="sm" />
                 <span>جارٍ الحفظ</span>
               </>
-            ) : saveFailed ? (
+            ) : saveError ? (
               "إعادة المحاولة"
             ) : (
               "حفظ الدوام"

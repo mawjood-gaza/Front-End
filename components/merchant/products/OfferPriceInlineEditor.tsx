@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, XIcon } from "@/components/icons/MawjoodIcons";
 import { Spinner } from "@/components/ui/Spinner";
+import { getSaveErrorMessage } from "@/lib/api/errors";
 
 export function OfferPriceInlineEditor({
   initialPrice,
@@ -51,8 +52,8 @@ export function OfferPriceInlineEditor({
     setError(null);
     try {
       await onSave(numeric);
-    } catch {
-      setError("ما انحفظ. جرّب مرة ثانية");
+    } catch (err) {
+      setError(getSaveErrorMessage(err, "ما انحفظ. جرّب مرة ثانية"));
     }
   }
 

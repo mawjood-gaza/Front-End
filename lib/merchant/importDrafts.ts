@@ -260,11 +260,6 @@ export function countOpenDrafts(counts: ImportDraftCounts): number {
   return Math.max(0, counts.total - counts.published);
 }
 
-/** Open drafts that are not ready: they need a fix or a second look. */
-export function countDraftsToReview(counts: ImportDraftCounts): number {
-  return Math.max(0, countOpenDrafts(counts) - counts.ready);
-}
-
 /** "نشر 42 منتج", "نشر 3 منتجات". */
 export function formatPublishCount(count: number): string {
   if (count === 1) return "منتج واحد";

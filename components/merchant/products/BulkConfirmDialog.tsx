@@ -10,6 +10,8 @@ import { ProductThumb } from "@/components/merchant/overview/ProductThumb";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Spinner } from "@/components/ui/Spinner";
+import { ApiError } from "@/lib/api/client";
+import { getItemErrorMessage } from "@/lib/api/errors";
 import {
   formatArabicAgo,
   formatBulkConfirmTitle,
@@ -20,6 +22,8 @@ import type {
   BulkConfirmAvailabilityResponseDto,
   MerchantOfferItem,
 } from "@/lib/merchant/offers";
+
+const ITEM_FAILED_TEXT = "ما تأكد. جرّب مرة ثانية.";
 
 type BulkPhase = "confirm" | "running" | "partial";
 
@@ -45,7 +49,8 @@ export function BulkConfirmDialog({
   const [isRetrying, setIsRetrying] = useState(false);
   const [runItems, setRunItems] = useState<MerchantOfferItem[] | null>(null);
   const [succeededSet, setSucceededSet] = useState<Record<string, boolean>>({});
-  const [failedSet, setFailedSet] = useState<Record<string, boolean>>({});
+  /** Offer id to the reason it failed. */
+  const [failedSet, setFailedSet] = useState<Record<string, string>>({});
   const [activeRunningIds, setActiveRunningIds] = useState<
     Record<string, boolean>
   >({});
@@ -106,10 +111,13 @@ export function BulkConfirmDialog({
         nextSucceeded[id] = true;
       }
 
-      const nextFailed: Record<string, boolean> = {};
+      const nextFailed: Record<string, string> = {};
       for (const f of res.failed) {
         if (!nextSucceeded[f.offer_id]) {
-          nextFailed[f.offer_id] = true;
+          nextFailed[f.offer_id] = getItemErrorMessage(
+            f.error_code,
+            ITEM_FAILED_TEXT,
+          );
         }
       }
 
@@ -129,11 +137,12 @@ export function BulkConfirmDialog({
       } else {
         setPhase("partial");
       }
-    } catch {
-      const nextFailed: Record<string, boolean> = {};
+    } catch (err) {
+      const reason = err instanceof ApiError ? err.message : ITEM_FAILED_TEXT;
+      const nextFailed: Record<string, string> = {};
       for (const id of targetIds) {
         if (!succeededSet[id]) {
-          nextFailed[id] = true;
+          nextFailed[id] = reason;
         }
       }
       setFailedSet(nextFailed);
@@ -217,7 +226,8 @@ export function BulkConfirmDialog({
       <div className="flex max-h-[300px] flex-col gap-2.5 overflow-y-auto py-1">
         {displayItems.map((item) => {
           const isSucceeded = Boolean(succeededSet[item.id]);
-          const isFailed = Boolean(failedSet[item.id]);
+          const failReason = failedSet[item.id];
+          const isFailed = Boolean(failReason);
           const isItemRunning = Boolean(activeRunningIds[item.id]);
           const confirmAgeText =
             item.mockConfirmLabel ?? formatArabicAgo(item.lastConfirmedAt);
@@ -235,6 +245,11 @@ export function BulkConfirmDialog({
                 <p className="text-body-sm text-text-secondary">
                   آخر تأكيد {confirmAgeText}
                 </p>
+                {isFailed && phase === "partial" && (
+                  <p className="text-body-sm text-status-unavailable">
+                    {failReason}
+                  </p>
+                )}
               </div>
 
               {phase !== "confirm" && (

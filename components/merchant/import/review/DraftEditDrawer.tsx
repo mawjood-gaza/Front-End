@@ -15,7 +15,7 @@ import { Drawer } from "@/components/ui/Drawer";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import type { ApiError } from "@/lib/api/client";
-import { getFieldErrors } from "@/lib/api/errors";
+import { matchFieldErrors } from "@/lib/api/errors";
 import type {
   CategoryAttributeField,
   CategoryTreeNode,
@@ -123,11 +123,7 @@ export function DraftEditDrawer({
 
   const issues = getDraftIssues(draft);
   const toneOf = getFieldTones(draft);
-  const serverErrors: Partial<Record<DraftField, string>> = {};
-  for (const [key, message] of Object.entries(getFieldErrors(error))) {
-    const field = fieldOf(key);
-    if (field) serverErrors[field] ??= message;
-  }
+  const { fields: serverErrors, hasUnmatched } = matchFieldErrors(error, fieldOf);
 
   /** Error and warning props of a field: this attempt first, then the import's own. */
   function feedback(field: DraftField): { error?: string; warning?: string } {
@@ -207,7 +203,6 @@ export function DraftEditDrawer({
   const specFeedback = feedback("specs");
   const specMessage = specFeedback.error ?? specFeedback.warning;
   const matchTone = toneOf("match");
-  const hasFieldErrors = Object.keys(serverErrors).length > 0;
 
   return (
     <Drawer
@@ -232,7 +227,7 @@ export function DraftEditDrawer({
         onSubmit={handleSubmit}
         className="flex flex-col gap-4"
       >
-        {error && !hasFieldErrors && (
+        {error && hasUnmatched && (
           <AuthAlert title="ما انحفظ التصحيح" body={error.message} />
         )}
 

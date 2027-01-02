@@ -377,7 +377,7 @@ export function StoreApplicationStatusView() {
 
               <div className="flex w-full flex-col-reverse gap-3 md:flex-row md:justify-end">
                 <Link
-                  href="/merchant/settings"
+                  href="/merchant/account"
                   className="inline-flex h-12 items-center justify-center rounded-md border border-border-strong px-4 text-button text-text-primary transition-colors hover:bg-surface-elevated"
                 >
                   إعدادات الحساب

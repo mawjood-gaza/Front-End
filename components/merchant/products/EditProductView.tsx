@@ -29,7 +29,11 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TextField } from "@/components/ui/TextField";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api/client";
-import { getApiErrorMessage, getFieldErrors } from "@/lib/api/errors";
+import {
+  getApiErrorMessage,
+  getSaveErrorMessage,
+  matchFieldErrors,
+} from "@/lib/api/errors";
 import { useUnsavedChangesGuard } from "@/lib/hooks/useUnsavedChangesGuard";
 import type {
   CategoryAttributeField,
@@ -221,7 +225,7 @@ function EditProductContent({
   }));
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [saveFailed, setSaveFailed] = useState<boolean>(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState<boolean>(false);
 
   // Price & availability drawer state (keeps unsaved form edits intact)
@@ -398,14 +402,17 @@ function EditProductContent({
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
-    setSaveFailed(false);
+    setSaveError(null);
     setJustSaved(false);
 
     const payload: Record<string, unknown> = {};
 
     if (isCustom) {
       payload.custom_name_ar = trimmedName;
-      payload.custom_brand = customBrand.trim() || undefined;
+      // null clears it; undefined would be dropped and leave the old value.
+      if (customBrand.trim() !== baseline.customBrand.trim()) {
+        payload.custom_brand = customBrand.trim() || null;
+      }
       const cleanedAttrs: Record<string, string> = {};
       for (const field of editableAttrFields) {
         const val = attrValues[field.key]?.trim();
@@ -415,7 +422,7 @@ function EditProductContent({
       }
       payload.custom_attributes = cleanedAttrs;
     } else if (customNameAr !== baseline.customNameAr) {
-      payload.custom_name_ar = trimmedName || undefined;
+      payload.custom_name_ar = trimmedName || null;
     }
 
     if ((imageUrl ?? "") !== baseline.imageUrl) {
@@ -469,28 +476,16 @@ function EditProductContent({
       toast.success("انحفظ التعديل.");
     } catch (err) {
       if (err instanceof ApiError && err.code === "VALIDATION_ERROR") {
-        const backendFields = getFieldErrors(err);
-        if (Object.keys(backendFields).length > 0) {
-          const nextErrs: Record<string, string> = {};
-          if (backendFields.custom_name_ar) {
-            nextErrs.custom_name_ar = backendFields.custom_name_ar;
-          }
-          if (backendFields.custom_brand) {
-            nextErrs.custom_brand = backendFields.custom_brand;
-          }
-          if (backendFields.expiry_date) {
-            nextErrs.expiry_date = backendFields.expiry_date;
-          }
-          if (backendFields.image_url) {
-            nextErrs.image_url = backendFields.image_url;
-          }
-          if (Object.keys(nextErrs).length > 0) {
-            setFieldErrors(nextErrs);
-            return;
-          }
-        }
+        const { fields, hasUnmatched } = matchFieldErrors(err, [
+          "custom_name_ar",
+          "custom_brand",
+          "expiry_date",
+          "image_url",
+        ]);
+        setFieldErrors(fields);
+        if (!hasUnmatched) return;
       }
-      setSaveFailed(true);
+      setSaveError(getSaveErrorMessage(err, "تعديلاتك موجودة. جرّب مرة ثانية."));
     }
   }
 
@@ -510,7 +505,9 @@ function EditProductContent({
       }
       toast.success("تم حفظ السعر. وقت تأكيد التوفر ما تغيّر.");
     } catch (err) {
-      toast.error("ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة.");
+      toast.error(
+        getSaveErrorMessage(err, "ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة."),
+      );
       throw err;
     }
   }
@@ -540,7 +537,9 @@ function EditProductContent({
         toast.success("صار المنتج غير متوفر. بتقدر ترجّعه بأي وقت.");
       }
     } catch (err) {
-      toast.error("ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة.");
+      toast.error(
+        getSaveErrorMessage(err, "ما قدرنا نحفظ التغيير. القيمة القديمة لسه موجودة."),
+      );
       throw err;
     }
   }
@@ -617,11 +616,11 @@ function EditProductContent({
       </div>
 
       {/* Save Failure Alert (edFail) */}
-      {saveFailed && (
+      {saveError && (
         <AuthAlert
           variant="error"
           title="ما انحفظ التعديل"
-          body="تعديلاتك موجودة. جرّب مرة ثانية."
+          body={saveError}
         />
       )}
 
@@ -890,7 +889,7 @@ function EditProductContent({
                   <Spinner size="sm" />
                   <span>جارٍ الحفظ</span>
                 </>
-              ) : saveFailed ? (
+              ) : saveError ? (
                 "إعادة المحاولة"
               ) : (
                 "حفظ التعديل"

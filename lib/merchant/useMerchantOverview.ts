@@ -6,6 +6,7 @@ import { useCallback, useMemo, useState } from "react";
 import { apiGet, apiGetList } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatArabicTodayYesterdayTime } from "@/lib/format/date";
+import { resolveNotificationTarget } from "@/lib/merchant/notifications";
 import {
   asNonEmptyString,
   getRecentOfferEventLabel,
@@ -70,26 +71,6 @@ function mapOpportunityDto(
   };
 }
 
-function resolveNotificationHref(dto: NotificationResponseDto): string | null {
-  if (!dto.target_available || !dto.target) {
-    return "/merchant/notifications";
-  }
-
-  switch (dto.target.type) {
-    case "sourcing_opportunity":
-    case "merchant_response":
-      return `/merchant/opportunities/${dto.target.id}`;
-    case "offer":
-      return "/merchant/products";
-    case "import":
-      return "/merchant/import";
-    case "store":
-      return "/merchant/store";
-    default:
-      return "/merchant/notifications";
-  }
-}
-
 function mapNotificationKind(type: string): DashboardUpdateKind {
   const lower = type.toLowerCase();
   if (lower.includes("approv")) return "approved";
@@ -107,7 +88,7 @@ function mapNotificationDto(dto: NotificationResponseDto): DashboardUpdateItem {
     title: dto.title,
     timeLabel: formatArabicTodayYesterdayTime(dto.created_at),
     kind: mapNotificationKind(dto.type),
-    href: resolveNotificationHref(dto),
+    href: resolveNotificationTarget(dto, false),
     isRead: dto.is_read,
   };
 }

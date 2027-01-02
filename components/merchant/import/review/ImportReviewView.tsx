@@ -31,7 +31,6 @@ import { useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api/client";
 import { formatSelectedProductsText } from "@/lib/format/date";
 import {
-  countDraftsToReview,
   countOpenDrafts,
   draftDisplayName,
   DRAFTS_PAGE_SIZE,
@@ -99,7 +98,6 @@ function getSummary(
   outcome: PublishOutcome | null,
 ): { title: string; subtitle: string } {
   const open = countOpenDrafts(counts);
-  const review = countDraftsToReview(counts);
 
   if (outcome?.kind === "paused") {
     return {
@@ -125,13 +123,20 @@ function getSummary(
       subtitle:
         counts.ready > 0
           ? `باقي ${formatPublishCount(open)} بالمسودات.`
-          : `باقي ${formatPublishCount(open)} بالمسودات بحاجة لتصحيح.`,
+          : `باقي ${formatPublishCount(open)} بالمسودات${
+              counts.needs_fix > 0
+                ? `، منها ${formatPublishCount(counts.needs_fix)} بحاجة لتصحيح`
+                : ""
+            }.`,
     };
   }
 
   const parts = [
     counts.ready > 0 ? formatReadyProducts(counts.ready) : "",
-    review > 0 ? formatNeedsFixProducts(review) : "",
+    counts.needs_fix > 0 ? formatNeedsFixProducts(counts.needs_fix) : "",
+    counts.low_confidence > 0
+      ? `${formatImportedProducts(counts.low_confidence)} بثقة منخفضة`
+      : "",
     counts.published > 0 ? `انتشر ${formatImportedProducts(counts.published)}` : "",
   ].filter(Boolean);
   return {
@@ -385,7 +390,6 @@ function ReviewScreen({
   }
 
   const openCount = countOpenDrafts(counts);
-  const reviewCount = countDraftsToReview(counts);
 
   if (openCount === 0 && !progress) {
     return (
@@ -421,7 +425,7 @@ function ReviewScreen({
   const tabs: TabStripItem<DraftTab>[] = [
     { key: "all", label: "الكل", count: openCount },
     { key: "ready", label: "جاهز", count: counts.ready },
-    { key: "low_confidence", label: "منها ثقة منخفضة", count: counts.low_confidence },
+    { key: "low_confidence", label: "ثقة منخفضة", count: counts.low_confidence },
     { key: "needs_fix", label: "بحاجة لتصحيح", count: counts.needs_fix },
   ];
   const { title, subtitle } = getSummary(counts, outcome);
@@ -582,7 +586,7 @@ function ReviewScreen({
       {confirming && (
         <PublishConfirmDialog
           count={confirming.count}
-          reviewCount={reviewCount}
+          needsFixCount={counts.needs_fix}
           hasChosenPerProduct={hasChosenPerProduct}
           onPublish={(markAllAvailable) => void publish(markAllAvailable)}
           onSetPerProduct={() => {

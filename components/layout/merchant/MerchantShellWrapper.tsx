@@ -87,7 +87,7 @@ function LockedMerchantContent({
 
         <div className="mt-1 flex w-full flex-col-reverse gap-3 sm:w-auto sm:flex-row sm:items-center">
           <Link
-            href="/merchant/settings"
+            href="/merchant/account"
             className="inline-flex h-12 items-center justify-center rounded-md border border-border-strong px-4 text-button text-text-primary transition-colors hover:bg-surface-elevated"
           >
             إعدادات الحساب
@@ -108,9 +108,9 @@ export function MerchantShellWrapper({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const isApplicationFlow = pathname.startsWith("/merchant/store-application");
-  const isSettingsRoute =
-    pathname === "/merchant/settings" ||
-    pathname.startsWith("/merchant/settings/");
+  const isAccountRoute =
+    pathname === "/merchant/account" ||
+    pathname.startsWith("/merchant/account/");
   const isNotificationsRoute =
     pathname === "/merchant/notifications" ||
     pathname.startsWith("/merchant/notifications/");
@@ -118,11 +118,11 @@ export function MerchantShellWrapper({ children }: { children: ReactNode }) {
   const { state, isLoading, isMocked } = useStoreAccess();
 
   useEffect(() => {
-    if (isApplicationFlow || isSettingsRoute || isLoading || isMocked) return;
+    if (isApplicationFlow || isAccountRoute || isLoading || isMocked) return;
     if (state === "no_store") {
       router.replace("/merchant/store-application");
     }
-  }, [isApplicationFlow, isSettingsRoute, isLoading, isMocked, router, state]);
+  }, [isApplicationFlow, isAccountRoute, isLoading, isMocked, router, state]);
 
   if (isApplicationFlow) {
     return (
@@ -141,7 +141,7 @@ export function MerchantShellWrapper({ children }: { children: ReactNode }) {
       state === "suspended");
 
   const showLockedScreen =
-    isLockedState && !isSettingsRoute && !isNotificationsRoute;
+    isLockedState && !isAccountRoute && !isNotificationsRoute;
 
   return (
     <div className="flex min-h-screen w-full overflow-x-clip bg-background-primary text-text-primary">
@@ -150,7 +150,7 @@ export function MerchantShellWrapper({ children }: { children: ReactNode }) {
         <MerchantHeader isLocked={isLockedState} />
         {!isMocked && <ServerWakeBanner />}
         <main className="min-w-0 flex-1 p-4 pb-24 md:p-6">
-          {!isSettingsRoute && (isLoading || (!isMocked && state === "no_store")) ? (
+          {!isAccountRoute && (isLoading || (!isMocked && state === "no_store")) ? (
             <div className="flex flex-col gap-4">
               <Skeleton className="h-16 w-full rounded-md" />
               <Skeleton className="h-64 w-full rounded-md" />

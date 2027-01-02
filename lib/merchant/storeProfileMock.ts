@@ -4,6 +4,7 @@ import {
   type WorkingHoursMap,
 } from "@/components/store-application/types";
 import type { components } from "@/lib/api/schema";
+import { endDateToReturnDate } from "@/lib/merchant/closureDates";
 
 type ExceptionalClosureDto = components["schemas"]["ExceptionalClosureDto"];
 
@@ -88,7 +89,8 @@ export function parseStoreMockFlags(searchParams: {
 export type StoreClosureEntry = {
   id?: string;
   startDate: string;
-  endDate?: string;
+  /** The first day the store is open again. */
+  returnDate: string;
   reason?: string;
   status: "active" | "upcoming";
 };
@@ -244,7 +246,7 @@ export function getDevMockStoreProfile(
     scenarioActiveClosure = {
       id: "mock-closure-active",
       startDate: start,
-      endDate: end,
+      returnDate: endDateToReturnDate(end),
       reason: "إجازة قصيرة",
       status: "active",
     };
@@ -262,7 +264,7 @@ export function getDevMockStoreProfile(
     scenarioActiveClosure = {
       id: "mock-closure-upcoming",
       startDate: start,
-      endDate: end,
+      returnDate: endDateToReturnDate(end),
       reason: "صيانة في المتجر",
       status: "upcoming",
     };
@@ -358,8 +360,7 @@ export function buildMockStoreResponseDto(
     closure_reason: (view.activeOrUpcomingClosure?.reason ?? null) as unknown as
       | Record<string, never>
       | null,
-    reopens_at: (view.activeOrUpcomingClosure?.endDate ??
-      view.activeOrUpcomingClosure?.startDate ??
+    reopens_at: (view.activeOrUpcomingClosure?.returnDate ??
       null) as unknown as Record<string, never> | null,
     has_coordinates: Boolean(view.latitude && view.longitude),
     has_whatsapp: Boolean(view.whatsapp),

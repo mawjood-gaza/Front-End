@@ -342,7 +342,7 @@ export function StoreProfileView() {
                 )}
 
                 <p className="text-body-sm text-text-secondary">
-                  {`من ${formatArabicDayMonth(closure.startDate)} لحد ${formatArabicDayMonth(closure.endDate ?? closure.startDate)}. الدوام بيرجع لحاله يوم الرجوع.`}
+                  {`من ${formatArabicDayMonth(closure.startDate)}، وتاريخ الرجوع ${formatArabicDayMonth(closure.returnDate)}. الدوام بيرجع لحاله يوم الرجوع.`}
                 </p>
 
                 {closure.reason && (

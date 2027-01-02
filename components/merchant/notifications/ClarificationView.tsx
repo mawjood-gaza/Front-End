@@ -11,7 +11,7 @@ import { LoadErrorState } from "@/components/ui/LoadErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/Toast";
-import { getFieldErrors } from "@/lib/api/errors";
+import { getSaveErrorMessage, matchFieldErrors } from "@/lib/api/errors";
 import {
   CLARIFICATION_BADGES,
   clarificationsListHref,
@@ -129,9 +129,9 @@ function ClarificationContent({
         toast.success("وصل ردّك للإدارة");
       },
       onError: (err) => {
-        const fieldError = getFieldErrors(err).clarification;
-        if (fieldError) setError(fieldError);
-        else setFailed(true);
+        const { fields, hasUnmatched } = matchFieldErrors(err, ["clarification"]);
+        if (fields.clarification) setError(fields.clarification);
+        if (hasUnmatched) setFailed(true);
       },
     });
   }
@@ -142,7 +142,7 @@ function ClarificationContent({
         <AuthAlert
           variant="error"
           title="ما انبعت ردّك"
-          body="ردّك محفوظ، جرّب مرة ثانية."
+          body={getSaveErrorMessage(send.error, "ردّك محفوظ، جرّب مرة ثانية.")}
           requestId={send.error?.requestId}
         />
       ) : (

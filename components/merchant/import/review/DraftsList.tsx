@@ -64,7 +64,7 @@ function DraftStatusCell({
       )}
       {failedCode && (
         <span className="text-body-sm text-status-unavailable">
-          ما انتشر: {getApiErrorMessage(failedCode)}
+          ما انتشر: {getApiErrorMessage(failedCode, "راجع معلومات المنتج وجرّب مرة ثانية.")}
         </span>
       )}
     </div>

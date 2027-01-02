@@ -41,7 +41,7 @@ const MORE_SHEET_ITEMS = [
   },
   {
     label: "إعدادات الحساب",
-    href: "/merchant/settings",
+    href: "/merchant/account",
     icon: SettingsIcon,
     requiresApproval: false,
   },

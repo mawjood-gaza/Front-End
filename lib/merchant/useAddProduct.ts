@@ -3,7 +3,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ApiError, apiGet, apiGetAllPages, apiGetList, apiPost } from "@/lib/api/client";
-import { getApiErrorMessage, getFieldErrors } from "@/lib/api/errors";
+import {
+  getApiErrorMessage,
+  getSaveErrorMessage,
+  matchFieldErrors,
+} from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 import {
   BEAUTY_FALLBACK_FIELDS,
@@ -730,6 +734,15 @@ export function useCreateMerchantOffer({
   });
 }
 
+const PUBLISH_FIELDS = [
+  "price_nis",
+  "custom_name_ar",
+  "custom_brand",
+  "image_url",
+  "expiry_date",
+] as const;
+type PublishField = (typeof PUBLISH_FIELDS)[number];
+
 export function extractPublishErrorInfo(
   error: unknown,
   existingOfferIdFallback?: string | null,
@@ -737,17 +750,23 @@ export function extractPublishErrorInfo(
   isDuplicate: boolean;
   existingOfferId: string | null;
   contentRuleMessage: string | null;
-  fieldErrors: Record<string, string>;
+  fieldErrors: Partial<Record<PublishField, string>>;
+  /** Something was refused that none of fieldErrors covers. */
+  hasUnmatchedErrors: boolean;
   genericTitle: string;
   genericBody: string;
 } {
   if (error instanceof ApiError) {
-    if (error.code === "DUPLICATE_OFFER" || error.status === 409) {
+    if (
+      error.code === "DUPLICATE_OFFER" ||
+      (error.status === 409 && error.code !== "INVALID_STATE")
+    ) {
       return {
         isDuplicate: true,
         existingOfferId: existingOfferIdFallback ?? null,
         contentRuleMessage: null,
         fieldErrors: {},
+        hasUnmatchedErrors: false,
         genericTitle: "عندك بالقائمة",
         genericBody: "هالمنتج مضاف بمتجرك من قبل.",
       };
@@ -759,19 +778,24 @@ export function extractPublishErrorInfo(
         existingOfferId: null,
         contentRuleMessage: getApiErrorMessage(error.code, error.message),
         fieldErrors: {},
+        hasUnmatchedErrors: false,
         genericTitle: "تعذر نشر المنتج",
         genericBody: getApiErrorMessage(error.code, error.message),
       };
     }
 
     if (error.code === "VALIDATION_ERROR") {
-      const fieldErrors = getFieldErrors(error);
+      const { fields: fieldErrors, hasUnmatched } = matchFieldErrors(
+        error,
+        PUBLISH_FIELDS,
+      );
       if (Object.keys(fieldErrors).length > 0) {
         return {
           isDuplicate: false,
           existingOfferId: null,
           contentRuleMessage: null,
           fieldErrors,
+          hasUnmatchedErrors: hasUnmatched,
           genericTitle: "راجع البيانات المدخلة",
           genericBody: getApiErrorMessage(error.code, error.message),
         };
@@ -784,7 +808,11 @@ export function extractPublishErrorInfo(
     existingOfferId: null,
     contentRuleMessage: null,
     fieldErrors: {},
+    hasUnmatchedErrors: false,
     genericTitle: "ما انتشر المنتج",
-    genericBody: "معلوماتك محفوظة. جرّب مرة ثانية، وما رح يتكرر المنتج.",
+    genericBody: getSaveErrorMessage(
+      error,
+      "معلوماتك محفوظة. جرّب مرة ثانية، وما رح يتكرر المنتج.",
+    ),
   };
 }

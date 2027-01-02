@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api/client";
-import { getFieldErrors } from "@/lib/api/errors";
+import { getSaveErrorMessage, matchFieldErrors } from "@/lib/api/errors";
 import { useUnsavedChangesGuard } from "@/lib/hooks/useUnsavedChangesGuard";
 import {
   parseStoreMockFlags,
@@ -47,7 +47,7 @@ function StoreEditForm({
   );
   const [imgFailed, setImgFailed] = useState<string | null>(null);
   const [descError, setDescError] = useState("");
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const [baseline] = useState({
     description: initialProfile.description,
@@ -86,7 +86,7 @@ function StoreEditForm({
     }
 
     setDescError("");
-    setSaveFailed(false);
+    setSaveError(null);
 
     // Send only the changed routine fields (image_url and/or description) and never
     // send exceptional_closures or working_hours so existing closures/hours are not overwritten.
@@ -105,13 +105,13 @@ function StoreEditForm({
       router.push(backHref);
     } catch (err) {
       if (err instanceof ApiError && err.code === "VALIDATION_ERROR") {
-        const fields = getFieldErrors(err);
+        const { fields, hasUnmatched } = matchFieldErrors(err, ["description"]);
         if (fields.description) {
           setDescError(fields.description);
-          return;
+          if (!hasUnmatched) return;
         }
       }
-      setSaveFailed(true);
+      setSaveError(getSaveErrorMessage(err, "تعديلك موجود. جرّب مرة ثانية."));
     }
   }
 
@@ -134,11 +134,11 @@ function StoreEditForm({
         </button>
       </div>
 
-      {saveFailed && (
+      {saveError && (
         <AuthAlert
           variant="error"
           title="ما انحفظ التعديل"
-          body="تعديلك موجود. جرّب مرة ثانية."
+          body={saveError}
         />
       )}
 
@@ -297,7 +297,7 @@ function StoreEditForm({
             onChange={(e) => {
               const nextVal = e.target.value;
               setDescription(nextVal);
-              setSaveFailed(false);
+              setSaveError(null);
               if (nextVal.trim().length > MAX_STORE_DESCRIPTION_LENGTH) {
                 setDescError("الوصف أطول من الحد المسموح");
               } else if (descError) {
@@ -336,7 +336,7 @@ function StoreEditForm({
                 <Spinner size="sm" />
                 <span>جارٍ الحفظ</span>
               </>
-            ) : saveFailed ? (
+            ) : saveError ? (
               "إعادة المحاولة"
             ) : (
               "حفظ ونشر"

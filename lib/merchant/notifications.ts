@@ -10,10 +10,10 @@ export const MERCHANT_NOTIFICATIONS_PATH = "/merchant/notifications";
 
 /** Where a notification opens. Null: nothing to open for a merchant. */
 export function resolveNotificationTarget(
-  { type, target }: NotificationDto,
+  { type, target, target_available }: NotificationDto,
   isMocked: boolean,
 ): string | null {
-  if (!target) return null;
+  if (!target || !target_available) return null;
   const id = encodeURIComponent(target.id);
   // Mock mode must stay in mock mode on the page it opens.
   const withMock = (path: string, mock = "1") =>

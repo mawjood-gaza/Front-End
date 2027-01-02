@@ -819,7 +819,7 @@ export function useBulkConfirmAvailability(options?: {
           const succeeded = offerIds.filter((id) => id !== failedId);
           return {
             succeeded,
-            failed: [{ offer_id: failedId, error_code: "BULK_ITEM_FAILED" }],
+            failed: [{ offer_id: failedId, error_code: "OFFER_HIDDEN_BY_ADMIN" }],
             updated_count: succeeded.length,
             confirmed_at: confirmedAt,
           };

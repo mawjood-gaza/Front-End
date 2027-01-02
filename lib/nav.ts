@@ -55,7 +55,7 @@ export const merchantBottomNav: NavItem<MerchantBadgeKey>[] = [
     icon: "bell",
     badgeKey: "notifications",
   },
-  { label: "إعدادات الحساب", href: "/merchant/settings", icon: "settings" },
+  { label: "إعدادات الحساب", href: "/merchant/account", icon: "settings" },
 ];
 
 export const merchantAllRoutes: NavItem<MerchantBadgeKey>[] = [
